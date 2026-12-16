@@ -212,3 +212,7 @@ to use.
 Source available, not open source. Free to use the released builds, including
 commercially; no redistribution or derivative works without written consent. See
 [LICENSE](LICENSE).
+
+## Timecode-Versatz (Kern)
+
+`src/core/timecode.ts` liest einen Timecode toleriert aus Erkennungstext (`parseTimecode`, inkl. Drop-Frame) und berechnet je Kamera den Versatz in Bildern gegen die Handyuhr (`timecodeOffsets`, Hinweis „neu jammen“ ab Schwelle). Die Handykamera-Erkennung (ML Kit, Android) folgt mit dem nativen Plugin (#5).
