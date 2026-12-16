@@ -1,3 +1,4 @@
+import { TimecodePanel } from './Timecode'
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Camera, Check, Clock, Crown, ExternalLink, Flame, LayoutGrid, Menu, Plus, RefreshCw, Table2, Trophy, Undo2, Usb, Wifi } from 'lucide-react'
 import { userLutFromName, ALL_GROUPS, formatValue, groupOf, GROUPS, profileFrom, propertyName, reportOk, sameValue, type ApplyReport, type GlobalSetup, type ModelProfile, type PropValue, type StoredValue } from '../core'
@@ -189,6 +190,8 @@ export function App() {
           </button>
         </section>
       )}
+
+      <TimecodePanel />
 
       <CameraSheet sheet={sheet} data={data} live={live} onClose={() => setSheet(null)} onOperator={(serial) => setSheet({ kind: 'operator', serial })} />
       <OperatorSheet sheet={sheet} data={data} onClose={() => setSheet(null)} />

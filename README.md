@@ -215,4 +215,4 @@ commercially; no redistribution or derivative works without written consent. See
 
 ## Timecode-Versatz (Kern)
 
-`src/core/timecode.ts` liest einen Timecode toleriert aus Erkennungstext (`parseTimecode`, inkl. Drop-Frame) und berechnet je Kamera den Versatz in Bildern gegen die Handyuhr (`timecodeOffsets`, Hinweis „neu jammen“ ab Schwelle). Die Handykamera-Erkennung (ML Kit, Android) folgt mit dem nativen Plugin (#5).
+`src/core/timecode.ts` liest einen Timecode toleriert aus Erkennungstext (`parseTimecode`, inkl. Drop-Frame) und berechnet je Kamera den Versatz in Bildern gegen die Handyuhr (`timecodeOffsets`, Hinweis „neu jammen“ ab Schwelle). In der App prüft der Bereich **Timecode prüfen**: Foto vom Kameradisplay (die Aufnahmezeit des Fotos ist die Handyuhr), Text per Browser-Texterkennung falls vorhanden, sonst abtippen; je Kamera Versatz in Bildern und Hinweis „neu jammen“. Die native ML-Kit-Erkennung folgt mit dem Plugin (#5).
