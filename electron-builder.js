@@ -6,7 +6,7 @@ export default {
   productName: 'LZ Camera Sync',
   copyright: `© ${new Date().getFullYear()} Lars Zumpe Medienproduktion`,
   directories: { output: 'release' },
-  // Brand icon: signet "lz." on Navy (Brand Guide 2.0, icon building block).
+  // App icon from larszu/lz-icons (camera with sync arrows, macOS grid).
   icon: 'build/icon.png',
   files: ['dist/**/*', 'electron/**/*', 'package.json'],
   extraMetadata: { type: 'commonjs' },
