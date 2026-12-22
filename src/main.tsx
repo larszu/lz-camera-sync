@@ -6,6 +6,9 @@ import './ui/tokens.css'
 import './ui/app.css'
 import './ui/modern.css'
 import { readLook } from './ui/parts'
+import { installPhoneHost } from './native/install'
+
+installPhoneHost()
 
 document.documentElement.dataset.style = readLook()
 

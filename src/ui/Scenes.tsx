@@ -3,21 +3,14 @@
 import { useRef, useState } from 'react'
 import { Download, Plus, Undo2, Upload } from 'lucide-react'
 import { ALL_GROUPS, compareScene, defaultPick, encodeScene, formatValue, parseScene, SceneFileError, type GroupId, type Scene, type SceneState } from '../core'
-import { nickname, recallScene, saveScene, undoScene } from './actions'
+import { nickname, recallScene, saveJson, saveScene, undoScene } from './actions'
 import { locale, propLabel, t, type Key } from './i18n'
 import { newId, update, type Live, type Persisted } from './store'
 
 const icon = { size: 18, strokeWidth: 1.5, strokeLinecap: 'square' as const, 'aria-hidden': true }
 const PICKABLE: SceneState[] = ['differs', 'locked']
 
-function download(s: Scene) {
-  const url = URL.createObjectURL(new Blob([encodeScene(s)], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${s.name.replace(/[^\p{L}\p{N} ._-]/gu, '_')}.lzscene.json`
-  a.click()
-  URL.revokeObjectURL(url)
-}
+const fileName = (s: Scene) => `${s.name.replace(/[^\p{L}\p{N} ._-]/gu, '_')}.lzscene.json`
 
 export function ScenePanel({ l, data }: { l: Live; data: Persisted }) {
   const scenes = data.scenes ?? []
@@ -111,7 +104,7 @@ export function ScenePanel({ l, data }: { l: Live; data: Persisted }) {
               </small>
             </button>
             <span>
-              <button className="ghost icon-btn" onClick={() => download(s)} aria-label={`${t('export')}: ${s.name}`} title={t('export')}>
+              <button className="ghost icon-btn" onClick={() => saveJson(fileName(s), encodeScene(s)).catch((e: Error) => setError(e.message))} aria-label={`${t('export')}: ${s.name}`} title={t('export')}>
                 <Download {...icon} />
               </button>
               <button className="ghost" onClick={() => update((d) => ({ ...d, scenes: (d.scenes ?? []).filter((x) => x.id !== s.id) }))}>

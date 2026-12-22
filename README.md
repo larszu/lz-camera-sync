@@ -109,12 +109,14 @@ quiet LZM tool look. Light and dark follow the system.
 | **macOS** | ✓ libusb | ✓ | `.dmg` (Apple Silicon, Intel) |
 | **Windows** | ✓ libusb, WinUSB driver needed | ✓ | Installer, portable `.exe` |
 | **Linux** | ✓ libusb | ✓ | `.AppImage` |
-| **Android** | native plugin in progress | native plugin in progress | `.apk` |
+| **Android** | built in, not yet tried with a camera | built in, tested against simulated cameras | `.apk` |
 | **iOS** | no raw USB on iOS | native plugin in progress | — (needs an Apple developer account) |
 
-The Android build runs the full interface with simulated cameras today; the native
-plugins are tracked in [#5](https://github.com/larszu/lz-camera-sync/issues/5) and
-[#6](https://github.com/larszu/lz-camera-sync/issues/6), details in
+The Android app reaches cameras by itself — USB host, Wi-Fi, the SSH tunnel for
+Access Authentication, the search on the network, logins in the Android Keystore. In
+an emulator it connects over Wi-Fi and backs a simulated FX3 up; no real camera has
+been on a phone yet ([#5](https://github.com/larszu/lz-camera-sync/issues/5)). iOS:
+[#6](https://github.com/larszu/lz-camera-sync/issues/6). Details in
 [docs/mobile.md](docs/mobile.md).
 
 **First start:** macOS blocks the first start of a downloaded copy (ad-hoc signed,
@@ -201,7 +203,8 @@ camera to its own mode. A body whose mode is set by a dial is left alone.
 Opcodes and data layout follow Sony's Camera Control PTP 3 Reference and
 libgphoto2. All protocol code lives in `src/core` (plain TypeScript, no Node APIs);
 a platform only provides byte pipes — USB bulk and TCP — through `window.lzHost`
-([electron/ptp-host.d.ts](electron/ptp-host.d.ts)).
+([electron/ptp-host.d.ts](electron/ptp-host.d.ts)): Electron in `electron/`, the
+phone in `native/lz-host`.
 
 </details>
 
@@ -217,6 +220,8 @@ npm test               # core tests + SSH tunnel
 npm run fake-camera    # a simulated FX3 on 127.0.0.1:15740 (pairing style)
 npm run fake-camera -- --ssh 2222   # with Access Authentication; app with LZ_SSH_PORT=2222
 npm run dist:mac       # or dist:win, dist:linux
+npx cap add android && npx cap sync android   # phone project, needs the Android SDK and JDK 21
+npm run android:check  # the installed debug app in an emulator against simulated cameras
 ```
 
 Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml)

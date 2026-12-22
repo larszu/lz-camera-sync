@@ -24,6 +24,8 @@ const en = {
   demo: 'Try it with 3 simulated cameras',
   noHost: 'In the browser there is no USB or Wi-Fi — the desktop app can. The simulated cameras work everywhere.',
   usbMissing: 'The USB module is not installed in this build.',
+  usbHostMissing: 'This phone cannot control USB devices. Connect over Wi-Fi instead.',
+  usbDenied: '{model} was not allowed. Search again and tap OK when Android asks.',
   usbNone: 'No Sony camera found on USB. Data cable? "Remote Shooting" chosen on the camera?',
 
   backupKicker: 'Step 2 · Back up',
@@ -321,6 +323,8 @@ const de: Record<Key, string> = {
   demo: 'Mit 3 simulierten Kameras ausprobieren',
   noHost: 'Im Browser gibt es kein USB und kein WLAN – die Desktop-App kann das. Die simulierten Kameras gehen überall.',
   usbMissing: 'Das USB-Modul fehlt in diesem Build.',
+  usbHostMissing: 'Dieses Handy kann keine USB-Geräte steuern. Stattdessen über WLAN verbinden.',
+  usbDenied: '{model} wurde nicht erlaubt. Noch einmal suchen und OK tippen, wenn Android fragt.',
   usbNone: 'Keine Sony-Kamera am USB gefunden. Datenkabel? An der Kamera „Fernbed.-Aufn.“ gewählt?',
 
   backupKicker: 'Schritt 2 · Sichern',

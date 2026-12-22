@@ -84,8 +84,8 @@ jobs:
         run: npm version "${GITHUB_REF#refs/tags/v}" --no-git-tag-version --allow-same-version
       - run: npm run build
       - name: Android project
-        # The native project is generated, not checked in, until the camera
-        # plugin (#5) needs its own native code.
+        # Generated, not checked in: the camera plugin is a package of its own
+        # (native/lz-host), scripts/cap-prepare.mjs adds what the project needs.
         run: npx cap add android && npx cap sync android
       - name: Set app version
         shell: bash

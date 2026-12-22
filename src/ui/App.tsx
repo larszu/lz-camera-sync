@@ -2,7 +2,7 @@ import { TimecodePanel } from './Timecode'
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Camera, Check, Clock, Crown, ExternalLink, Flame, LayoutGrid, Menu, Plus, RefreshCw, Table2, Trophy, Undo2, Usb, Wifi } from 'lucide-react'
 import { userLutFromName, ALL_GROUPS, formatValue, groupOf, GROUPS, profileFrom, propertyName, reportOk, sameValue, type ApplyReport, type GlobalSetup, type ModelProfile, type PropValue, type StoredValue } from '../core'
-import { addSimulated, backToPush, backup, cancelPush, undoCancelled, confirmFingerprint, connectFound, connectNetwork, disconnect, discoverCameras, findUsb, FingerprintNeeded, hasHost, deleteLut, hasSavedLogin, LoginNeeded, lutHost, newJob, nickname, uploadLut, pressRec, push, restore, setLiveValue, setupFromCamera, startLiveView, type FoundCamera, type WifiLogin } from './actions'
+import { addSimulated, backToPush, backup, cancelPush, undoCancelled, confirmFingerprint, connectFound, connectNetwork, disconnect, discoverCameras, findUsb, FingerprintNeeded, hasHost, deleteLut, hasSavedLogin, LoginNeeded, lutHost, newJob, nickname, uploadLut, pressRec, push, restore, saveJson, setLiveValue, setupFromCamera, startLiveView, type FoundCamera, type WifiLogin } from './actions'
 import { UpdateBanner, UpdateSheet, useUpdates } from './Updates'
 import { ScenePanel } from './Scenes'
 import { cams, locale, propLabel, t, uiLang, type Key } from './i18n'
@@ -36,6 +36,7 @@ type Run = (fn: () => Promise<unknown>) => void
 async function usbSearch() {
   const r = await findUsb()
   if (r.reason === 'usb-module-missing') throw new Error(t('usbMissing'))
+  if (r.reason === 'usb-host-missing') throw new Error(t('usbHostMissing'))
   if (r.found === 0) throw new Error(t('usbNone'))
 }
 
@@ -987,13 +988,10 @@ function MenuSheet({ open, data, onClose, onEditSetup, onLuts, onUpdate }: { ope
   }, [look])
   const file = useRef<HTMLInputElement>(null)
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `lz-camera-sync-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+  const [exportError, setExportError] = useState('')
+  const download = () => {
+    setExportError('')
+    saveJson(`lz-camera-sync-${new Date().toISOString().slice(0, 10)}.json`, exportJson()).catch((e: Error) => setExportError(e.message))
   }
 
   return (
@@ -1076,6 +1074,7 @@ function MenuSheet({ open, data, onClose, onEditSetup, onLuts, onUpdate }: { ope
           }}
         />
       </div>
+      {exportError && <p className="hint" role="alert">{exportError}</p>}
       <div className="row">
         {window.lzHost?.updates && <button onClick={onUpdate}>{t('updateCheck')}</button>}
         <span className="muted small">v{__APP_VERSION__}</span>

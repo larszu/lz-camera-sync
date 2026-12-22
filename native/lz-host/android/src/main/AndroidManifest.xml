@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To send camera traffic through the Wi-Fi even when mobile data is the default network. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Phones without USB host still get the Wi-Fi part. -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+</manifest>
