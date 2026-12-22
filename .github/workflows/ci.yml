@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
 
   # The phone app with its native plugin: Java tests, APK, then the app in an
-  # emulator against simulated cameras on the runner (scripts/android-check.ts).
+  # emulator against simulated cameras on the runner (scripts/phone-check.ts).
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -79,5 +79,39 @@ jobs:
           path: |
             dist-fake/android/*.png
             native/lz-host/android/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # The same on iOS: Swift tests and the app in a simulator. Nothing is signed
+  # or shipped, that needs an Apple developer account.
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/cap-add-ios.mjs && npx cap sync ios
+      - name: Simulator
+        run: |
+          xcodebuild -version
+          udid="$(xcrun simctl create lz-check 'iPhone 16')"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$udid" -b
+      - name: Plugin tests
+        working-directory: native/lz-host
+        run: xcodebuild test -quiet -scheme LzHost -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/plugin"
+      - name: App
+        run: xcodebuild build -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/app" CODE_SIGN_IDENTITY=-
+      - run: npm run ios:check -- "$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/App.app" "$UDID"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-check
+          path: dist-fake/ios/*.png
           if-no-files-found: ignore
           retention-days: 3

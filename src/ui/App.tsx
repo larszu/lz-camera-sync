@@ -2,7 +2,7 @@ import { signed, TimecodePanel } from './Timecode'
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Camera, Check, Clock, Crown, ExternalLink, Flame, LayoutGrid, Menu, Plus, RefreshCw, Table2, Trophy, Undo2, Usb, Wifi } from 'lucide-react'
 import { userLutFromName, ALL_GROUPS, formatValue, groupOf, GROUPS, profileFrom, propertyName, reportOk, sameValue, type ApplyReport, type GlobalSetup, type ModelProfile, type PropValue, type StoredValue } from '../core'
-import { addSimulated, backToPush, backup, cancelPush, undoCancelled, confirmFingerprint, connectFound, connectNetwork, disconnect, discoverCameras, findUsb, FingerprintNeeded, hasHost, deleteLut, hasSavedLogin, LoginNeeded, lutHost, newJob, nickname, uploadLut, pressRec, push, restore, saveJson, setLiveValue, setupFromCamera, startLiveView, type FoundCamera, type WifiLogin } from './actions'
+import { addSimulated, backToPush, backup, cancelPush, undoCancelled, confirmFingerprint, connectFound, connectNetwork, disconnect, discoverCameras, findUsb, FingerprintNeeded, hasHost, hasUsb, canSearch, canSsh, deleteLut, hasSavedLogin, LoginNeeded, lutHost, newJob, nickname, uploadLut, pressRec, push, restore, saveJson, setLiveValue, setupFromCamera, startLiveView, type FoundCamera, type WifiLogin } from './actions'
 import { UpdateBanner, UpdateSheet, useUpdates } from './Updates'
 import { ScenePanel } from './Scenes'
 import { cams, locale, propLabel, t, uiLang, type Key } from './i18n'
@@ -184,7 +184,7 @@ export function App() {
               onOperator={() => setSheet({ kind: 'operator', serial: l.serial })}
             />
           ))}
-          {hasHost() && view.phase !== 'connect' && (
+          {canSearch() && view.phase !== 'connect' && (
             <div className="tile found-tile">
               <FoundList run={run} connectCam={connectCam} quiet />
             </div>
@@ -277,15 +277,17 @@ function NextAction(p: { view: JobView; data: Persisted; live: Live[]; busy: boo
     case 'connect':
       body = (
         <>
-          <Head kicker={t('connectKicker')} title={t('connectTitle')} text={t('connectText')} />
-          {hasHost() && <FoundList run={run} connectCam={p.connectCam} />}
+          <Head kicker={t('connectKicker')} title={t('connectTitle')} text={t(hasHost() && !hasUsb() ? 'connectTextWifi' : 'connectText')} />
+          {canSearch() && <FoundList run={run} connectCam={p.connectCam} />}
           <div className="actions">
             {hasHost() && (
               <>
-                <button className="primary big" disabled={anyBusy} onClick={() => run(usbSearch)}>
-                  <Usb {...icon} /> {t('searchUsb')}
-                </button>
-                <button className="big" onClick={p.openConnect}>
+                {hasUsb() && (
+                  <button className="primary big" disabled={anyBusy} onClick={() => run(usbSearch)}>
+                    <Usb {...icon} /> {t('searchUsb')}
+                  </button>
+                )}
+                <button className={hasUsb() ? 'big' : 'primary big'} onClick={p.openConnect}>
                   <Wifi {...icon} /> {t('viaWifi')}
                 </button>
               </>
@@ -878,7 +880,7 @@ function OperatorSheet({ sheet, data, onClose }: { sheet: SheetState; data: Pers
 
 function ConnectSheet({ open, data, onClose, run, connectWifi, connectCam }: { open: boolean; data: Persisted; onClose: () => void; run: Run; connectWifi: (ip: string, login?: WifiLogin) => void; connectCam: (c: FoundCamera) => Promise<void> }) {
   const [ip, setIp] = useState('')
-  const [auth, setAuth] = useState(true)
+  const [auth, setAuth] = useState(canSsh)
   const [user, setUser] = useState('')
   const [password, setPassword] = useState('')
   const known = data.hosts[ip.trim()]
@@ -894,10 +896,12 @@ function ConnectSheet({ open, data, onClose, run, connectWifi, connectCam }: { o
     <Sheet open={open} onClose={onClose} kicker={t('step_connect')} title={t('addCamera')}>
       {hasHost() ? (
         <>
-          {open && <FoundList run={(fn) => { onClose(); run(fn) }} connectCam={connectCam} />}
-          <button className="primary big wide" onClick={() => go(() => run(usbSearch))}>
-            <Usb {...icon} /> {t('searchUsb')}
-          </button>
+          {open && canSearch() && <FoundList run={(fn) => { onClose(); run(fn) }} connectCam={connectCam} />}
+          {hasUsb() && (
+            <button className="primary big wide" onClick={() => go(() => run(usbSearch))}>
+              <Usb {...icon} /> {t('searchUsb')}
+            </button>
+          )}
           <form
             className="wifi"
             onSubmit={(e) => {
@@ -910,9 +914,11 @@ function ConnectSheet({ open, data, onClose, run, connectWifi, connectCam }: { o
           >
             <h3 className="kicker">{t('manualIpTitle')} {t('manualIp')}</h3>
             <input value={ip} placeholder={t('ipPlaceholder')} inputMode="decimal" onChange={(e) => setIp(e.target.value)} aria-label={t('ipPlaceholder')} />
-            <Chip on={auth} onToggle={setAuth}>
-              {t('accessAuth')}
-            </Chip>
+            {canSsh() && (
+              <Chip on={auth} onToggle={setAuth}>
+                {t('accessAuth')}
+              </Chip>
+            )}
             {auth ? (
               <div className="row">
                 <input value={user} placeholder={t('sshUser')} autoComplete="username" onChange={(e) => setUser(e.target.value)} aria-label={t('sshUser')} />

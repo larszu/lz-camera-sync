@@ -50,7 +50,7 @@ describe('base64 over the bridge', () => {
 describe('phone host', () => {
   it('carries a whole camera session', async () => {
     const { plugin, opened, lines } = fakePlugin(new SimulatedCamera({ serial: 'PHONE-1' }))
-    const tcp = phoneHost(plugin).tcp!
+    const tcp = phoneHost(plugin, 'android').tcp!
     const ssh = { user: 'cam', password: 'secret', fingerprint: 'SHA256:x' }
     const open = async () => {
       const id = await tcp.open('192.0.2.7', 15740, { ssh })
@@ -67,8 +67,16 @@ describe('phone host', () => {
     expect(lines.size).toBe(0)
   })
 
+  it('offers on iOS only what iOS allows', () => {
+    const ios = phoneHost({} as LzHostPlugin, 'ios')
+    expect(ios.usb).toBeUndefined()
+    expect(ios.discover).toBeUndefined()
+    expect(ios.tcp && ios.logins && ios.readText && ios.saveFile).toBeTruthy()
+    expect(phoneHost({} as LzHostPlugin, 'android').usb).toBeDefined()
+  })
+
   it('a camera without a stored login gives null', async () => {
-    const host = phoneHost({ loginGet: async () => ({}) } as unknown as LzHostPlugin)
+    const host = phoneHost({ loginGet: async () => ({}) } as unknown as LzHostPlugin, 'android')
     expect(await host.logins!.get('cam:1')).toBeNull()
   })
 })
