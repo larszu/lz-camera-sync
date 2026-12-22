@@ -155,7 +155,8 @@ the camera's display, next camera. The app reads the running timecode with text
 recognition on the device, waits until several readings agree, ties each to the
 phone's clock and shows the offset in frames; from two frames on it says *jam again*.
 A timecode that stands still is named as such. The result stays with the camera and
-shows in the camera sheet. 29.97 and 59.94 are counted at 30000/1001 and 60000/1001.
+shows in the camera sheet. 29.97 and 59.94 are counted at 30000/1001 and
+60000/1001; choose DF or NDF as in the camera's *TC Format*.
 
 In the browser and the desktop app you take a photo and type the timecode; the time of
 the photo is the clock. Not yet tried in front of a real camera display.

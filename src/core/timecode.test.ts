@@ -54,6 +54,15 @@ describe('timecodeOffsets', () => {
     ])
     expect(r[1].frames).toBe(0)
   })
+  it('29,97 ohne Drop-Frame: kein scheinbarer Versatz über Minutenwechsel', () => {
+    // 1000 s später: 29970 Bilder, durchgezählt 00:16:39:00
+    const readings = [
+      { cameraId: 'A', tc: { h: 0, m: 0, s: 0, f: 0 }, fps: 29.97, capturedAtMs: 0 },
+      { cameraId: 'B', tc: { h: 0, m: 16, s: 39, f: 0 }, fps: 29.97, capturedAtMs: 1_000_000 },
+    ]
+    expect(timecodeOffsets(readings, 1, false)[1].frames).toBe(0)
+    expect(timecodeOffsets(readings, 1, true)[1].needsJam).toBe(true)
+  })
   it('wirft bei gemischter Bildrate', () => {
     expect(() =>
       timecodeOffsets([

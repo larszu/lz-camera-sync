@@ -10,15 +10,15 @@ const MAX_WIDTH = 1000
 type ReadText = (jpeg: Uint8Array) => Promise<string[]>
 
 /** Point at a camera's display until the running timecode is certain, then report it with its time. */
-export function TimecodeScanner({ name, fps, readText, onDone, onClose }: { name: string; fps: number; readText: ReadText; onDone: (tc: string, atMs: number) => void; onClose: () => void }) {
+export function TimecodeScanner({ name, fps, dropFrame, readText, onDone, onClose }: { name: string; fps: number; dropFrame?: boolean; readText: ReadText; onDone: (tc: string, atMs: number) => void; onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} kicker={name} title={t('tcScanTitle')}>
-      <Finder fps={fps} readText={readText} onDone={onDone} />
+      <Finder fps={fps} dropFrame={dropFrame} readText={readText} onDone={onDone} />
     </Sheet>
   )
 }
 
-function Finder({ fps, readText, onDone }: { fps: number; readText: ReadText; onDone: (tc: string, atMs: number) => void }) {
+function Finder({ fps, dropFrame, readText, onDone }: { fps: number; dropFrame?: boolean; readText: ReadText; onDone: (tc: string, atMs: number) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [seen, setSeen] = useState('')
   const [standing, setStanding] = useState(false)
@@ -47,7 +47,7 @@ function Finder({ fps, readText, onDone }: { fps: number; readText: ReadText; on
       if (!tc) return
       setSeen(formatTimecode(tc))
       samples = [...samples, { tc, atMs }].slice(-20)
-      const r = settleTimecode(samples, fps)
+      const r = settleTimecode(samples, fps, dropFrame)
       setStanding(r.state === 'standing')
       if (r.state === 'running') {
         alive = false
@@ -81,7 +81,7 @@ function Finder({ fps, readText, onDone }: { fps: number; readText: ReadText; on
       alive = false
       stream?.getTracks().forEach((x) => x.stop())
     }
-  }, [fps, readText])
+  }, [fps, dropFrame, readText])
 
   return (
     <>
