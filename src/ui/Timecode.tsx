@@ -7,7 +7,7 @@ import { TimecodeScanner } from './TimecodeScanner'
 
 type Row = { id: number; serial?: string; name: string; text: string; at: number }
 
-/** 29.97 und 59.94 zählt die Kamera je nach „TC Format“ mit oder ohne ausgelassene Bilder. */
+/** 29.97 und 59.94 zählt die Kamera je nach „Time Code Format“ mit oder ohne ausgelassene Bilder. */
 const RATES: { label: string; fps: number; dropFrame?: boolean }[] = [
   { label: '23.976', fps: 23.976 },
   { label: '24', fps: 24 },

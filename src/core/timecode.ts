@@ -15,7 +15,7 @@ export function trueFps(fps: number): number {
   return Math.abs(fps - n) < 0.001 ? n : (n * 1000) / 1001
 }
 
-/** Ohne andere Angabe gilt 29.97 und 59.94 als Drop-Frame; an der Kamera ist das wählbar (TC Format DF/NDF). */
+/** Ohne andere Angabe gilt 29.97 und 59.94 als Drop-Frame; an der Kamera ist das wählbar (Time Code Format DF/NDF). */
 const isDropFrame = (fps: number) => Math.abs(fps - 29.97) < 0.01 || Math.abs(fps - 59.94) < 0.01
 
 /** Typische OCR-Verwechslungen in Ziffern korrigieren. */
