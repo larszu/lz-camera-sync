@@ -94,6 +94,11 @@ jobs:
           CODE="$(echo "$VERSION" | awk -F. '{ printf "%d", $1*10000 + $2*100 + $3 }')"
           sed -i -E "s/versionCode [0-9]+/versionCode ${CODE}/; s/versionName \"[^\"]*\"/versionName \"${VERSION}\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
+      - name: Licence texts for every library in the APK
+        shell: bash
+        run: |
+          (cd android && ./gradlew -q :app:dependencies --configuration debugRuntimeClasspath --no-daemon) > "$RUNNER_TEMP/libraries.txt"
+          node scripts/android-licences.mjs --check "$RUNNER_TEMP/libraries.txt"
       - name: Build APK
         # Debug-signed: installable by sideloading. A Play Store build needs
         # an upload key in the repo secrets.

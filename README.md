@@ -261,4 +261,6 @@ to use.
 
 Source available, not open source. Free to use the released builds, including
 commercially; no redistribution or derivative works without written consent. See
-[LICENSE](LICENSE).
+[LICENSE](LICENSE). The licence texts of the third-party components are in the app
+under *Menu → Third-party licences*; the build collects them and stops if one is
+missing. After changing an Android dependency run `node scripts/android-licences.mjs`.

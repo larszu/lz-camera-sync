@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run && node --test electron/*.test.cjs",
+    "test": "vitest run && node --test electron/*.test.cjs scripts/*.test.mjs",
     "typecheck": "tsc -b",
     "electron:dev": "vite build && electron .",
     "dist:mac": "npm run build && electron-builder --config electron-builder.js --mac --x64 --arm64 --publish never",

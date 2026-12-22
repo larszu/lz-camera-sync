@@ -104,12 +104,15 @@ const offers = (p: PropDesc, v: PropValue) => {
 
 export function compareScene(current: PropDesc[], scene: Scene): SceneRow[] {
   const byCode = new Map(current.map((p) => [p.code, p]))
+  const mode = byCode.get(DPC_ExposureProgramMode)
+  const bringsMode = !!mode && scene.values.some((v) => v.code === mode.code && !sameValue(v.value, mode.current) && offers(mode, v.value))
   return scene.values
     .map((v): SceneRow => {
       const p = byCode.get(v.code)
       const row = { code: v.code, name: propertyName(v.code), group: groupOf(v.code), now: p?.current, scene: v.value }
       if (!p || p.dataType !== v.dataType) return { ...row, state: 'missing' }
-      if (sameValue(p.current, v.value)) return { ...row, state: 'same' }
+      // What the automatic happens to show says nothing about the scene's own mode.
+      if (sameValue(p.current, v.value) && (p.writable || !bringsMode)) return { ...row, state: 'same' }
       if (!offers(p, v.value)) return { ...row, state: 'notOffered' }
       return { ...row, state: p.writable ? 'differs' : 'locked' }
     })
@@ -130,15 +133,10 @@ export function defaultPick(rows: SceneRow[]): Set<number> {
 export const pickFrom = (scene: Scene, codes: Set<number>): StoredValue[] => scene.values.filter((v) => codes.has(v.code))
 
 /**
- * What puts the camera back to `before` after a recall. A value that was
- * locked before could only be written because the recall changed the exposure
- * mode; it is written back in that mode, then the old mode returns.
+ * What puts the camera back after a recall. A value written after the recall had
+ * changed the exposure mode belongs to that mode: it is written back there, then
+ * the old mode returns with its own values.
  */
-export function undoValues(before: PropDesc[], report: ApplyReport): StoredValue[] {
-  const was = new Map(before.map((p) => [p.code, p]))
-  const mode = report.applied.find((s) => s.code === DPC_ExposureProgramMode)?.to
-  return report.applied.map((s) => {
-    const value = { code: s.code, dataType: s.dataType, value: s.from }
-    return mode !== undefined && was.get(s.code)?.writable === false ? { ...value, mode } : value
-  })
+export function undoValues(report: ApplyReport): StoredValue[] {
+  return report.applied.map(({ code, dataType, from, mode }) => ({ code, dataType, value: from, ...(mode !== undefined && { mode }) }))
 }

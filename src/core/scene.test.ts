@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { apply, compareScene, defaultPick, encodeScene, parseScene, pickFrom, reportOk, sceneFrom, undoValues, SimulatedCamera, SonySession, type Scene } from './index'
 
-async function camera(overrides: Record<number, number> = {}, model?: string) {
-  const sim = new SimulatedCamera({ serial: 'SIM-4711', overrides, model })
+async function camera(overrides: Record<number, number> = {}, manualValues?: Record<number, number>) {
+  const sim = new SimulatedCamera({ serial: 'SIM-4711', overrides, manualValues })
   const s = new SonySession(sim)
   s.settleMs = 0
   await s.open()
@@ -68,7 +68,8 @@ describe('compare and recall', () => {
     expect(state(rows, 0xd21e)).toBe('locked')
     expect(state(rows, 0xd23f)).toBe('notOffered')
     expect(state(rows, 0xd201)).toBe('missing')
-    expect(defaultPick(rows)).toEqual(new Set([0x500e, 0xd20f, 0xd21e]))
+    // Shutter and aperture read the same, but in P they are not those of the scene's M.
+    expect(defaultPick(rows)).toEqual(new Set([0x500e, 0x5007, 0xd20d, 0xd20f, 0xd21e]))
   })
 
   it('a value outside the range of this camera is not offered', async () => {
@@ -89,11 +90,10 @@ describe('compare and recall', () => {
   it('recalls only the picked values and can be undone', async () => {
     const a = await scene({ 0xd23f: 8, 0xd20f: 4300 })
     const { s } = await camera({ 0xd23f: 2 })
-    const before = await s.readAll()
     const report = await apply(s, pickFrom(a, new Set([0xd20f])))
     const now = new Map((await s.readAll()).map((p) => [p.code, p.current]))
     expect([now.get(0xd20f), now.get(0xd23f)]).toEqual([4300, 2])
-    await apply(s, undoValues(before, report))
+    await apply(s, undoValues(report))
     expect((await s.readAll()).find((p) => p.code === 0xd20f)!.current).toBe(5600)
   })
 
@@ -103,8 +103,37 @@ describe('compare and recall', () => {
     const before = await s.readAll()
     const report = await apply(s, pickFrom(a, defaultPick(compareScene(before, a))))
     expect(report.applied.map((x) => x.code)).toEqual([0x500e, 0xd21e])
-    expect(reportOk(await apply(s, undoValues(before, report)))).toBe(true)
+    expect(reportOk(await apply(s, undoValues(report)))).toBe(true)
     const now = new Map((await s.readAll()).map((p) => [p.code, p.current]))
     expect([now.get(0x500e), now.get(0xd21e)]).toEqual([0x00078050, 3200])
+  })
+  describe('a camera in P with its own values for M', () => {
+    const SHUTTER = 0xd20d
+    const S50 = 0x00010032, S250 = 0x000100fa, S100 = 0x00010064
+    const inP = () => camera({ 0x500e: 0x00078050, [SHUTTER]: S250, 0xd21e: 6400 }, { [SHUTTER]: S50, 0xd21e: 800 })
+    const manual = async (s: SonySession) => {
+      await s.set(0x500e, 0x00078053)
+      const now = new Map((await s.readAll()).map((p) => [p.code, p.current]))
+      return [now.get(SHUTTER), now.get(0xd21e)]
+    }
+
+    it('undo gives M its own values back, not those of the automatic', async () => {
+      const a = await scene({ [SHUTTER]: S100, 0xd21e: 3200 })
+      const { s } = await inP()
+      const report = await apply(s, pickFrom(a, defaultPick(compareScene(await s.readAll(), a))))
+      expect(reportOk(await apply(s, undoValues(report)))).toBe(true)
+      const now = new Map((await s.readAll()).map((p) => [p.code, p.current]))
+      expect([now.get(0x500e), now.get(SHUTTER), now.get(0xd21e)]).toEqual([0x00078050, S250, 6400])
+      expect(await manual(s)).toEqual([S50, 800])
+    })
+
+    it('a value the automatic happens to show is still written into M', async () => {
+      const a = await scene({ [SHUTTER]: S250, 0xd21e: 6400 })
+      const { s } = await inP()
+      const rows = compareScene(await s.readAll(), a)
+      expect([state(rows, SHUTTER), state(rows, 0xd21e)]).toEqual(['locked', 'locked'])
+      expect(reportOk(await apply(s, pickFrom(a, defaultPick(rows))))).toBe(true)
+      expect(compareScene(await s.readAll(), a).filter((r) => r.state !== 'same')).toEqual([])
+    })
   })
 })

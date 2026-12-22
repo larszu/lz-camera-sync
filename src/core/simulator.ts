@@ -90,6 +90,8 @@ export interface SimOptions {
   latencyMs?: number
   /** Refuse exposure values this soon after a mode change (Sony asks for 500 ms). */
   modeSettleMs?: number
+  /** What the camera keeps for M while it starts in P, A or S; without it both sides share one value. */
+  manualValues?: Record<number, PropValue>
 }
 
 export class SimulatedCamera implements PtpTransport {
@@ -101,6 +103,9 @@ export class SimulatedCamera implements PtpTransport {
   sessionOpen = false
   writes = 0
   private modeChangedAt = 0
+  /** Exposure values of the side (M or automatic) the camera is not in. */
+  private readonly shelf = new Map<number, PropValue>()
+  private manual = true
   private extInfoEmpty: number
 
   constructor(readonly opts: SimOptions) {
@@ -111,15 +116,22 @@ export class SimulatedCamera implements PtpTransport {
       if (p) p.current = value
     }
     this.updateLocks()
+    for (const [code, value] of Object.entries(opts.manualValues ?? {})) this.shelf.set(Number(code), value)
   }
 
   private updateLocks(): void {
     const manual = MANUAL.has(Number(this.props.get(0x500e)!.current) & 0xffff)
     for (const code of NEEDS_MANUAL) {
       const p = this.props.get(code)!
+      const other = this.shelf.get(code)
+      if (manual !== this.manual && other !== undefined) {
+        this.shelf.set(code, p.current)
+        p.current = other
+      }
       p.writable = manual
       p.enabled = manual ? ENABLED_YES : ENABLED_GRAYED
     }
+    this.manual = manual
   }
 
   async transaction(opcode: number, params: number[], dataOut?: Uint8Array): Promise<PtpResult> {

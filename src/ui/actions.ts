@@ -381,10 +381,9 @@ async function writeScene(serial: string, values: StoredValue[], undoable: boole
   if (!l || l.busy) return
   patchLive(serial, { busy: 'scene', error: undefined, progress: undefined })
   try {
-    const before = await l.session.readAll()
     const report = await apply(l.session, values, { onProgress: progress(serial) })
     // An undo the camera took only in part stays available and can be repeated.
-    const sceneUndo = undoable ? undoValues(before, report) : reportOk(report) ? undefined : values
+    const sceneUndo = undoable ? undoValues(report) : reportOk(report) ? undefined : values
     patchLive(serial, { report, sceneUndo, props: await l.session.readAll() })
   } catch (e) {
     patchLive(serial, { error: (e as Error).message })

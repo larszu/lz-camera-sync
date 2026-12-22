@@ -60,6 +60,8 @@ export interface Step {
   dataType: number
   from: PropValue
   to: PropValue
+  /** The exposure mode the same run had set before this value; `from` was read in it. */
+  mode?: PropValue
 }
 
 export type SkipReason = 'missing' | 'readOnly' | 'notOffered'
@@ -214,7 +216,8 @@ export interface ApplyOptions {
 
 /**
  * Write the target in priority order. What fails in pass one is tried once
- * more after a fresh read — a mode set in pass one unlocks dependent values.
+ * more after a fresh read. A new exposure mode brings its own values: they are
+ * read again and the rest is planned anew.
  * Values that live behind another exposure mode are written last, in that
  * mode, and the camera goes back to the mode it should end in. Then read back
  * and report every value the camera did not take.
@@ -224,43 +227,64 @@ export async function apply(session: SonySession, target: StoredValue[], opts: A
   const behind = target.filter((v) => v.mode !== undefined && isSyncable(v.code))
   const first = plan(await session.readAll(), direct)
   const report: ApplyReport = { applied: [], unchanged: first.unchanged, skipped: first.skipped, failed: [], mismatched: [], viaMode: 0 }
-  const total = first.steps.length + behind.length
+  let pending = first.steps
+  let total = pending.length + behind.length
   let done = 0
+  /** The exposure mode this run has set, and with it whose values the camera shows. */
+  let mode: PropValue | undefined
 
   const stop = () => {
     if (opts.signal?.aborted) report.cancelled = true
     return !!report.cancelled
   }
-  const retry: Step[] = []
-  for (const s of first.steps) {
+  const applied = async (s: Step) => {
+    report.applied.push(mode === undefined ? s : { ...s, mode })
+    done++
+    if (s.code !== DPC_ExposureProgramMode) return
+    // The camera keeps own values per mode: what was read before says nothing
+    // about what this mode holds, neither as "unchanged" nor for an undo.
+    mode = s.to
+    const next = plan(await session.readAll(), direct.filter((v) => !report.applied.some((a) => a.code === v.code)))
+    report.unchanged = next.unchanged
+    report.skipped = next.skipped
+    pending = next.steps
+    total = done + pending.length + behind.length
+  }
+  let retry: Step[] = []
+  while (pending.length) {
+    const [s, ...rest] = pending
+    pending = rest
     opts.onProgress?.(done, total, s.name)
     if (stop()) break
     try {
       await session.set(s.code, s.to, s.dataType)
-      report.applied.push(s)
-      done++
     } catch {
       retry.push(s)
+      continue
     }
+    if (s.code === DPC_ExposureProgramMode) retry = []
+    await applied(s)
   }
 
   if (retry.length && !stop()) {
     const fresh = new Map((await session.readAll()).map((p) => [p.code, p]))
-    for (const s of retry) {
+    pending = retry
+    while (pending.length) {
+      const [s, ...rest] = pending
+      pending = rest
       opts.onProgress?.(done, total, s.name)
       if (stop()) break
-      if (fresh.get(s.code) && sameValue(fresh.get(s.code)!.current, s.to)) {
-        report.applied.push(s)
-        done++
-        continue
+      const have = fresh.get(s.code)
+      if (!have || !sameValue(have.current, s.to)) {
+        try {
+          await session.set(s.code, s.to, s.dataType)
+        } catch (e) {
+          report.failed.push({ code: s.code, name: s.name, error: (e as Error).message })
+          done++
+          continue
+        }
       }
-      try {
-        await session.set(s.code, s.to, s.dataType)
-        report.applied.push(s)
-      } catch (e) {
-        report.failed.push({ code: s.code, name: s.name, error: (e as Error).message })
-      }
-      done++
+      await applied(s)
     }
   }
 
