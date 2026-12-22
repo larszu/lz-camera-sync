@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Camera, Check, Clock, Crown, ExternalLink, Flame, LayoutGrid, Menu, Plus, RefreshCw, Table2, Trophy, Undo2, Usb, Wifi } from 'lucide-react'
 import { userLutFromName, ALL_GROUPS, formatValue, groupOf, GROUPS, profileFrom, propertyName, reportOk, sameValue, type ApplyReport, type GlobalSetup, type ModelProfile, type PropValue, type StoredValue } from '../core'
 import { addSimulated, backToPush, backup, cancelPush, undoCancelled, confirmFingerprint, connectFound, connectNetwork, disconnect, discoverCameras, findUsb, FingerprintNeeded, hasHost, deleteLut, hasSavedLogin, LoginNeeded, lutHost, newJob, nickname, uploadLut, pressRec, push, restore, setLiveValue, setupFromCamera, startLiveView, type FoundCamera, type WifiLogin } from './actions'
+import { UpdateBanner, UpdateSheet, useUpdates } from './Updates'
 import { cams, locale, propLabel, t, uiLang, type Key } from './i18n'
 import { sonyPage, WAYS, type Model, type Way } from './guide'
 import { checkpointsDone, jobView, PHASES, type JobView, type Phase } from './job'
@@ -25,6 +26,7 @@ type SheetState =
   | { kind: 'guide'; way?: Way }
   | { kind: 'setup'; id?: string }
   | { kind: 'luts' }
+  | { kind: 'update' }
   | { kind: 'fingerprint'; fp: FingerprintNeeded; retry: () => void }
   | { kind: 'login'; camera: FoundCamera; wrong: boolean }
   | null
@@ -41,6 +43,7 @@ export function App() {
   const [sheet, setSheet] = useState<SheetState>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const updates = useUpdates()
   const [template, setTemplate] = useState<string | undefined>()
   const view = jobView(
     live.map((l) => l.serial),
@@ -118,7 +121,7 @@ export function App() {
         </button>
       </header>
 
-      <UpdateBanner />
+      <UpdateBanner state={updates} onOpen={() => setSheet({ kind: 'update' })} />
       <JobTrack view={view} onBack={backToPush} />
 
       <NextAction
@@ -206,7 +209,8 @@ export function App() {
           retry()
         }}
       />
-      <MenuSheet open={sheet?.kind === 'menu'} data={data} onClose={() => setSheet(null)} onEditSetup={(id) => setSheet({ kind: 'setup', id })} onLuts={() => setSheet({ kind: 'luts' })} />
+      <MenuSheet open={sheet?.kind === 'menu'} data={data} onClose={() => setSheet(null)} onEditSetup={(id) => setSheet({ kind: 'setup', id })} onLuts={() => setSheet({ kind: 'luts' })} onUpdate={() => setSheet({ kind: 'update' })} />
+      <UpdateSheet open={sheet?.kind === 'update'} state={updates} busy={busy || live.some((l) => l.busy)} onClose={() => setSheet(null)} />
       <GuideSheet open={sheet?.kind === 'guide'} onClose={() => setSheet(null)} />
       <SetupSheet sheet={sheet} data={data} live={live} onClose={() => setSheet(null)} />
       <LutSheet open={sheet?.kind === 'luts'} data={data} live={live} onClose={() => setSheet(null)} />
@@ -949,7 +953,7 @@ function FingerprintSheet({ sheet, onClose, onConfirm }: { sheet: SheetState; on
 type Theme = 'system' | 'light' | 'dark'
 type Look = 'modern' | 'classic'
 
-function MenuSheet({ open, data, onClose, onEditSetup, onLuts }: { open: boolean; data: Persisted; onClose: () => void; onEditSetup: (id?: string) => void; onLuts: () => void }) {
+function MenuSheet({ open, data, onClose, onEditSetup, onLuts, onUpdate }: { open: boolean; data: Persisted; onClose: () => void; onEditSetup: (id?: string) => void; onLuts: () => void; onUpdate: () => void }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       return (localStorage.getItem('lz-camera-sync/theme') as Theme) || 'system'
@@ -1067,7 +1071,10 @@ function MenuSheet({ open, data, onClose, onEditSetup, onLuts }: { open: boolean
           }}
         />
       </div>
-      <p className="muted small">v{__APP_VERSION__}</p>
+      <div className="row">
+        {window.lzHost?.updates && <button onClick={onUpdate}>{t('updateCheck')}</button>}
+        <span className="muted small">v{__APP_VERSION__}</span>
+      </div>
     </Sheet>
   )
 }
@@ -1438,33 +1445,6 @@ function LiveView({ serial, big }: { serial: string; big?: boolean }) {
     }
   }, [serial, big])
   return <div className={`liveview${big ? ' is-big' : ''}`}>{url ? <img src={url} alt={t('liveView')} /> : <span className="muted small">{t('liveView')}…</span>}</div>
-}
-
-// ── App update ───────────────────────────────────────────────────────────
-
-function UpdateBanner() {
-  const [info, setInfo] = useState<{ state: 'available' | 'ready'; version: string; canInstall: boolean }>()
-  useEffect(() => {
-    window.lzHost?.onUpdate?.(setInfo)
-  }, [])
-  if (!info) return null
-  return (
-    <div className="update" role="status">
-      <span>
-        {info.state === 'ready' ? t('updateReady', { v: info.version }) : info.canInstall ? t('updateLoading', { v: info.version }) : t('updateAvailable', { v: info.version })}
-      </span>
-      {info.state === 'ready' && (
-        <button className="primary" onClick={() => void window.lzHost?.installUpdate?.()}>
-          {t('updateRestart')}
-        </button>
-      )}
-      {info.state === 'available' && !info.canInstall && (
-        <a className="guide-sony" href="https://github.com/larszu/lz-camera-sync/releases/latest" target="_blank" rel="noreferrer">
-          <ExternalLink size={14} strokeWidth={1.5} strokeLinecap="square" aria-hidden /> {t('updateDownload')}
-        </a>
-      )}
-    </div>
-  )
 }
 
 // ── LUTs ─────────────────────────────────────────────────────────────────

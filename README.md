@@ -119,8 +119,16 @@ plugins are tracked in [#5](https://github.com/larszu/lz-camera-sync/issues/5) a
 
 **First start:** macOS blocks the first start of a downloaded copy (ad-hoc signed,
 not notarised) — *System Settings → Privacy & Security → Open Anyway*. Windows
-SmartScreen: *More info → Run anyway*. The app checks GitHub for updates itself
-and installs them on Windows and Linux.
+SmartScreen: *More info → Run anyway*.
+
+**Updates:** at start the app asks GitHub whether a newer version exists and says so
+— nothing is downloaded. *Menu → Check for updates* shows the changes; downloading
+and installing are two more clicks, and installing waits while a camera is being
+written. The Windows installer and the AppImage replace themselves on restart. On
+macOS and with the Windows portable the app downloads the package for your system
+(Apple Silicon or Intel), compares size and SHA-256 with the release and opens it;
+you put it in place. A package that does not match is thrown away and the installed
+version stays as it is. The Android app does not update itself.
 
 ## Checked on a real camera
 

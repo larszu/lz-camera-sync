@@ -34,6 +34,25 @@ export interface FoundCamera {
   remote: boolean
 }
 
+export interface UpdateState {
+  state: 'idle' | 'checking' | 'current' | 'available' | 'loading' | 'ready' | 'offline' | 'failed'
+  installed: string
+  /** Release page on GitHub. */
+  page: string
+  version?: string
+  date?: string
+  notes?: string
+  /** auto: the app replaces itself on restart. manual: it opens the checked package. */
+  mode?: 'auto' | 'manual'
+  size?: number
+  /** Why this copy gets no package: nothing built for the system, or no checksum in the release. */
+  reason?: 'system' | 'package'
+  percent?: number
+  file?: string
+  step?: 'check' | 'download'
+  error?: string
+}
+
 export interface LzHost {
   platform: 'electron' | 'capacitor'
   usb?: {
@@ -43,9 +62,15 @@ export interface LzHost {
     read(id: string): Promise<Uint8Array>
     close(id: string): Promise<void>
   }
-  /** A newer release exists ('available') or is downloaded ('ready'). */
-  onUpdate?(cb: (info: { state: 'available' | 'ready'; version: string; canInstall: boolean }) => void): void
-  installUpdate?(): Promise<void>
+  /** App updates: check, download and install are separate, each started by the operator. */
+  updates?: {
+    /** Returns the function that stops listening. */
+    onState(cb: (s: UpdateState) => void): () => void
+    check(): Promise<UpdateState>
+    download(): Promise<UpdateState>
+    cancel(): Promise<void>
+    install(): Promise<UpdateState>
+  }
   /** .cube files kept on this computer (the camera gives none back). */
   luts?: {
     list(): Promise<{ name: string; size: number }[]>
