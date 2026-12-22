@@ -20,7 +20,9 @@
     "probe": "rolldown scripts/probe-camera.ts --platform node --format esm --external ssh2 --file dist-fake/probe-camera.mjs --log-level warn && node dist-fake/probe-camera.mjs",
     "write-test": "rolldown scripts/write-test-camera.ts --platform node --format esm --external ssh2 --file dist-fake/write-test-camera.mjs --log-level warn && node dist-fake/write-test-camera.mjs",
     "capacitor:sync:after": "node scripts/cap-prepare.mjs",
-    "android:check": "rolldown scripts/android-check.ts --platform node --format esm --external ssh2 --file dist-fake/android-check.mjs --log-level warn && node dist-fake/android-check.mjs"
+    "android:check": "npm run phone-check && node dist-fake/phone-check.mjs android",
+    "phone-check": "rolldown scripts/phone-check.ts --platform node --format esm --external ssh2 --file dist-fake/phone-check.mjs --log-level warn",
+    "ios:check": "npm run phone-check && node dist-fake/phone-check.mjs ios"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "^5.3.0",
@@ -37,6 +39,7 @@
     "@capacitor/android": "7.6",
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

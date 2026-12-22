@@ -60,6 +60,9 @@ async function attach(transport: PtpTransport, kind: Live['transport'], address:
 }
 
 export const hasHost = () => !!host()
+export const hasUsb = () => !!host()?.usb
+export const canSsh = () => !host()?.tcp?.noSsh
+export const canSearch = () => !!host()?.discover
 
 /** A file for the user: a download, or the system's save dialog in the phone app. */
 export async function saveJson(name: string, text: string): Promise<void> {
@@ -212,11 +215,12 @@ export async function connectNetwork(ip: string, login?: WifiLogin, hostKey = ip
     if (fp) throw new FingerprintNeeded(ip, fp[1] as 'unknown' | 'mismatch', fp[2], fp[3], hostKey)
     if (/authentication methods failed|auth/i.test(msg) && login) throw new Error(t('sshAuthFailed', { ip }))
     if (/ssh-module-missing/.test(msg)) throw new Error(t('sshMissing'))
+    if (/local-network-denied/.test(msg)) throw new Error(t('localNetworkDenied'))
     if (/timed out|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|closed|Timed out/i.test(msg)) {
       // Tell the operator which way the camera is set up: with Access
       // Authentication only SSH (22) answers, without it only PTP/IP (15740).
       const other = login ? PTPIP_PORT : 22
-      if (await answers(ip, other)) throw new Error(t(login ? 'wifiNoAuth' : 'wifiNeedsAuth', { ip }))
+      if (await answers(ip, other)) throw new Error(t(login ? 'wifiNoAuth' : canSsh() ? 'wifiNeedsAuth' : 'sshMissing', { ip }))
       throw new Error(t('wifiUnreachable', { ip }))
     }
     throw e
