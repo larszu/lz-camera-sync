@@ -307,13 +307,14 @@ await check('on screen: two timecodes scanned, 7 frames apart', async () => {
     navigator.mediaDevices.getUserMedia = async () => c.captureStream(25)`)
   const rows = () => app.run<{ text: string; offset: string }[]>(`return [...document.querySelectorAll('.timecode-panel tbody tr')].map((r) => ({ text: r.cells[2].querySelector('input').value, offset: r.cells[3].textContent }))`)
   await click(/^(Timecode check|Timecode prüfen)$/)
-  await click(/^(Add camera|Kamera hinzufügen)$/)
+  // The connected camera comes first; the second row is not connected.
+  const addCamera = () => app.run(`[...document.querySelectorAll('.timecode-panel button')].at(-1).click()`)
+  await addCamera()
   await sleep(700)
   shot('scan')
   await until('first timecode', async () => (await rows())[0]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
   await app.run(`window.testOffset = 7`)
-  // The connected camera is the first row, the second one is not connected.
-  await app.run(`[...document.querySelectorAll('.timecode-panel button')].at(-1).click()`)
+  await addCamera()
   await until('second timecode', async () => (await rows())[1]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
   shot('scanned')
   const [, second] = await rows()
