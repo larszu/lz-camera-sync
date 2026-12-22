@@ -96,6 +96,14 @@ const ssh = {
   rsa: { port: 2223, ...(await serveSsh(new SimulatedCamera({ serial: 'SSH-RSA' }), 2223, 'rsa')) },
 }
 
+// An emulator counts as booted before its Wi-Fi is up; until then no camera can be reached.
+await until('Wi-Fi of the emulator', () => {
+  const status = adb('shell', 'cmd', 'wifi', 'status')
+  const address = adb('shell', 'ip', '-4', 'addr', 'show', 'wlan0')
+  if (/^Wifi is connected/m.test(status) && address.includes('inet ')) return true
+  throw new Error(`${status.slice(0, 200)} ${address}`.replace(/\s+/g, ' '))
+}, 120_000)
+
 adb('shell', 'am', 'force-stop', APP)
 adb('shell', 'pm', 'clear', APP)
 adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`)
