@@ -226,10 +226,17 @@ await check('on screen: two timecodes scanned, 7 frames apart', async () => {
   await addCamera()
   await sleep(700)
   shot('scan')
-  await until('first timecode', async () => (await rows())[0]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
+  // What the scanner read and when, to tell a slow emulator from a wrong reading.
+  await app.run(`window.testSeen = []; new MutationObserver(() => { const e = document.querySelector('.scan-seen'); if (e) window.testSeen.push([Math.round(performance.now()), e.textContent]) }).observe(document.body, { subtree: true, childList: true, characterData: true })`)
+  const scanned = (what: string, row: number) =>
+    until(what, async () => (await rows())[row]?.text && !(await app.run(`return !!document.querySelector('.scan')`))).catch(async (e: Error) => {
+      shot('scan-failed')
+      throw new Error(`${e.message}; ${await app.run<string>(`return JSON.stringify([document.querySelector('.scan ~ [role=alert]')?.textContent, document.querySelector('.scan video')?.videoWidth, window.testSeen.slice(-30)])`)}`)
+    })
+  await scanned('first timecode', 0)
   await app.run(`window.testOffset = 7`)
   await addCamera()
-  await until('second timecode', async () => (await rows())[1]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
+  await scanned('second timecode', 1)
   shot('scanned')
   const [, second] = await rows()
   const frames = Number(matches(second.offset, /^\+(\d+) /)[1])
