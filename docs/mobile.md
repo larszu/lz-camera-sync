@@ -1,28 +1,41 @@
 # Handy-Apps (iOS / Android)
 
-Die Oberfläche und die ganze Kamera-Logik (`src/core`) laufen im Web-View unverändert. Was fehlt, ist je Plattform ein kleines natives Plugin, das `window.lzHost` bereitstellt – dieselbe Form wie in Electron (`electron/ptp-host.d.ts`): Bytes schreiben, Bytes lesen, schließen.
+Die Oberfläche und die ganze Kamera-Logik (`src/core`) laufen im Web-View unverändert. Je Plattform kommt ein natives Plugin dazu, das `window.lzHost` bereitstellt – dieselbe Form wie in Electron (`electron/ptp-host.d.ts`): Bytes schreiben, Bytes lesen, schließen.
 
-## Plattformprojekte anlegen
+- `native/lz-host` – das Capacitor-Plugin, ein eigenes Paket im Repo (`file:`-Abhängigkeit)
+- `src/native/host.ts` – macht aus den Plugin-Aufrufen `window.lzHost`; Bytes gehen als Base64 über die Brücke
+- `scripts/cap-prepare.mjs` – ergänzt nach jedem `cap sync`, was das erzeugte Projekt für das Plugin braucht
+
+## Bauen
+
+Die Plattformprojekte `android/` und `ios/` werden erzeugt und nicht eingecheckt.
 
 ```bash
 npm run build
-npx cap add android   # braucht Android Studio / SDK
-npx cap add ios       # braucht Xcode
-npm run cap:sync
+npx cap add android && npx cap sync android   # braucht Android-SDK und JDK 21
+cd android && ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug
 ```
-
-Die nativen Ordner sind noch nicht eingecheckt; sie entstehen mit dem ersten Plugin.
 
 ## Android
 
-- **USB**: `UsbManager` + `UsbDeviceConnection.bulkTransfer` auf das Still-Image-Interface (Klasse 6) der Kamera. Android erlaubt das per USB-OTG ohne Root. Das Plugin implementiert `lzHost.usb` (list/open/write/read/close); die PTP-Rahmen baut `PtpUsbTransport` im Web-Teil.
-- **WLAN**: TCP-Socket-Plugin für `lzHost.tcp`, dann `PtpIpTransport`. Mit Zugangs-Authentifizierung braucht das Plugin zusätzlich SSH (Port 22, `aes128-ctr`, Tastatur-interaktive Anmeldung, Weiterleitung auf `localhost:15740`) und muss den Host-Schlüssel-Fingerprint melden – Vorbild ist `electron/ssh-tunnel.cjs`, Fehlertexte `ssh-fingerprint-unknown|mismatch <sha256> <md5>`.
+| Teil | Umsetzung | Geprüft |
+| --- | --- | --- |
+| USB | `UsbManager`, Bulk-Transfer auf das Still-Image-Interface (Klasse 6), Stücke zu 16 KB; Android fragt je Kamera um Erlaubnis | Stückelung im Java-Test; mit einer Kamera am Handy **noch nicht** |
+| WLAN | TCP über das Netz, in dem die Kamera ist – auch wenn es kein Internet hat und das Handy über Mobilfunk online ist | Emulator gegen simulierte Kamera; am Handy **noch nicht** |
+| SSH-Tunnel | [jsch](https://github.com/mwiede/jsch): `aes128-ctr`, Tastatur-interaktive Anmeldung, Weiterleitung auf `localhost:15740`, Fingerprint-Prüfung, ein Anmeldeversuch | Emulator gegen lokalen SSH-Server (ed25519- und RSA-Schlüssel) |
+| Kamerasuche | SSDP auf jeder Netzwerkschnittstelle, wie `electron/discovery.cjs` | Auswertung im Java-Test; die Suche im echten Netz **noch nicht** |
+| Anmeldungen | AES-GCM, Schlüssel im Android Keystore | Emulator |
+| Export | Speichern-Dialog von Android, weil der Web-View nicht herunterladen kann | nur gebaut |
+
+`npm run android:check` startet simulierte Kameras am Rechner und bedient die installierte Debug-App im Emulator: Verbinden, Sichern, Fehlerfälle. In der CI läuft das bei jedem Pull Request (Android 14).
+
+**Noch zu prüfen mit Handy und FX3:** USB-Erlaubnis und vollständiger Job über USB-C, WLAN mit und ohne Zugriffsauthentifizierung, automatische Suche, Verhalten wenn die App in den Hintergrund geht.
 
 ## iOS
 
 - **USB**: iOS gibt Apps keinen Roh-Zugriff auf USB-Bulk-Endpunkte. Möglicher Weg: `ImageCaptureCore` mit `ICCameraDevice.requestSendPTPCommand`, das einzelne PTP-Transaktionen durchreicht. Dann implementiert das Plugin direkt `PtpTransport.transaction` statt einer Byte-Leitung. Ob iOS das für eine FX3 am USB-C-iPhone zulässt, ist ungeprüft.
-- **WLAN**: TCP über `Network.framework` als Plugin für `lzHost.tcp`, für die Zugangs-Authentifizierung zusätzlich SSH (z. B. NMSSH/libssh2) wie unter Android beschrieben. Für eine App im App Store ist das der realistische Weg.
+- **WLAN**: TCP über `Network.framework` als Plugin für `lzHost.tcp`, für die Zugangs-Authentifizierung zusätzlich SSH. Für eine App im App Store ist das der realistische Weg.
 
 ## Pairing per NFC (Issue #1)
 
-Die FX3 hat nach aktuellem Stand kein NFC. Für schnelles Verbinden am Set eignet sich eher: Kamera per USB anstecken (Android) oder IP/QR-Code aus dem Kamera-Menü übernehmen (WLAN).
+Die FX3 hat laut [Sony-Hilfe](https://helpguide.sony.net/ilc/2210/v1/en/contents/TP1000887604.html) eine NFC-Funktion, sie verbindet aber ab Firmware 2.0 kein Smartphone mehr. Für schnelles Verbinden am Set: Kamera per USB anstecken (Android) oder von der App im WLAN finden lassen.

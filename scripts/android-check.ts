@@ -9,6 +9,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { SonySession, takeSnapshot, type StoredValue } from '../src/core'
 import { SimulatedCamera } from '../src/core/simulator'
 import { servePtpIp, serveSsh } from './fake-server'
 
@@ -86,7 +87,9 @@ function matches(got: string, want: RegExp): RegExpExecArray {
   return m
 }
 
-const plain = await servePtpIp(new SimulatedCamera({ serial: 'NET-FX3', overrides: { 0x500e: 0x00078050 } }))
+// In Movie P: the back-up has to switch it to Movie M and back, so it also writes.
+const camera = () => new SimulatedCamera({ serial: 'NET-FX3', overrides: { 0x500e: 0x00078050 } })
+const plain = await servePtpIp(camera())
 const ssh = {
   ed25519: { port: 2222, ...(await serveSsh(new SimulatedCamera({ serial: 'SSH-ED' }), 2222, 'ed25519')) },
   rsa: { port: 2223, ...(await serveSsh(new SimulatedCamera({ serial: 'SSH-RSA' }), 2223, 'rsa')) },
@@ -172,13 +175,15 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(ip, '${HOST}')
     ip.dispatchEvent(new Event('input', { bubbles: true }))`)
   await app.run(`document.querySelector('form.wifi').requestSubmit()`)
-  const stored = () => app.run<{ cameras: Record<string, unknown>; states: Record<string, string>; backups: Record<string, { values: unknown[] }> }>(`return JSON.parse(localStorage.getItem('lz-camera-sync/v1') ?? '{}')`)
+  const stored = () => app.run<{ cameras: Record<string, unknown>; states: Record<string, string>; backups: Record<string, { values: StoredValue[] }> }>(`return JSON.parse(localStorage.getItem('lz-camera-sync/v1') ?? '{}')`)
   await until('camera in the app', async () => 'NET-FX3' in ((await stored()).cameras ?? {}))
   shot('connected')
   await click(/^(Back up now|Jetzt sichern)$/)
   await until('back-up', async () => (await stored()).states?.['NET-FX3'] === 'private')
-  const n = Object.keys((await stored()).backups['NET-FX3'].values).length
-  if (n < 20) throw new Error(`only ${n} values in the back-up`)
+  // The same camera read without a phone in between.
+  const direct = new SonySession(camera())
+  await direct.open()
+  equal((await stored()).backups['NET-FX3'].values, (await takeSnapshot(direct)).values)
   await sleep(1000)
   shot('backed-up')
 })
