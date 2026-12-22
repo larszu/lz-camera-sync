@@ -50,6 +50,13 @@ async function until<T>(what: string, fn: () => Promise<T | undefined | false | 
 
 /** Android: over the web view's debug port (debug builds only). */
 async function androidPage(): Promise<Page> {
+  // An emulator counts as booted before its Wi-Fi is up; until then no camera can be reached.
+  await until('Wi-Fi of the emulator', () => {
+    const status = adb('shell', 'cmd', 'wifi', 'status')
+    const address = adb('shell', 'ip', '-4', 'addr', 'show', 'wlan0')
+    if (/^Wifi is connected/m.test(status) && address.includes('inet ')) return true
+    throw new Error(`${status.slice(0, 200)} ${address}`.replace(/\s+/g, ' '))
+  }, 120_000)
   adb('shell', 'am', 'force-stop', APP)
   adb('shell', 'pm', 'clear', APP)
   adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`)

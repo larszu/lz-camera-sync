@@ -7,7 +7,19 @@ import { TimecodeScanner } from './TimecodeScanner'
 
 type Row = { id: number; serial?: string; name: string; text: string; at: number }
 
-const FPS = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60]
+/** 29.97 und 59.94 zählt die Kamera je nach „Time Code Format“ mit oder ohne ausgelassene Bilder. */
+const RATES: { label: string; fps: number; dropFrame?: boolean }[] = [
+  { label: '23.976', fps: 23.976 },
+  { label: '24', fps: 24 },
+  { label: '25', fps: 25 },
+  { label: '29.97 DF', fps: 29.97, dropFrame: true },
+  { label: '29.97 NDF', fps: 29.97, dropFrame: false },
+  { label: '30', fps: 30 },
+  { label: '50', fps: 50 },
+  { label: '59.94 DF', fps: 59.94, dropFrame: true },
+  { label: '59.94 NDF', fps: 59.94, dropFrame: false },
+  { label: '60', fps: 60 },
+]
 const THRESHOLD = 1
 
 /** Mit Vorzeichen: +3, −2, 0. */
@@ -25,7 +37,8 @@ const detector = (): TextDetectorLike | null => {
  * (Aufnahmezeit = Handyuhr) mit der Texterkennung des Browsers, sonst abtippen.
  */
 export function TimecodePanel({ live, data }: { live: Live[]; data: Persisted }) {
-  const [fps, setFps] = useState(25)
+  const [rate, setRate] = useState(RATES[2])
+  const { fps, dropFrame } = rate
   const [rows, setRows] = useState<Row[]>([])
   const [scanning, setScanning] = useState<number | null>(null)
   const readText = window.lzHost?.readText
@@ -55,7 +68,7 @@ export function TimecodePanel({ live, data }: { live: Live[]; data: Persisted })
 
   const valid = rows.filter((r) => parseTimecode(r.text, fps))
   const readings: TimecodeReading[] = valid.map((r) => ({ cameraId: String(r.id), tc: parseTimecode(r.text, fps)!, fps, capturedAtMs: r.at }))
-  const offsets = new Map(timecodeOffsets(readings, THRESHOLD).map((o) => [o.cameraId, o]))
+  const offsets = new Map(timecodeOffsets(readings, THRESHOLD, dropFrame).map((o) => [o.cameraId, o]))
 
   // Das Ergebnis bleibt bei der Kamera, auch wenn die Liste wieder leer ist.
   const results = JSON.stringify(
@@ -79,8 +92,8 @@ export function TimecodePanel({ live, data }: { live: Live[]; data: Persisted })
       <p className="hint">{t(readText ? 'tcHintScan' : 'tcHint')}</p>
       <label>
         {t('tcFps')}{' '}
-        <select value={fps} onChange={(e) => setFps(Number(e.target.value))}>
-          {FPS.map((f) => <option key={f} value={f}>{f}</option>)}
+        <select value={rate.label} onChange={(e) => setRate(RATES.find((r) => r.label === e.target.value)!)}>
+          {RATES.map((r) => <option key={r.label}>{r.label}</option>)}
         </select>
       </label>
       {!canOcr && !readText && <p className="hint">{t('tcNoOcr')}</p>}
@@ -122,6 +135,7 @@ export function TimecodePanel({ live, data }: { live: Live[]; data: Persisted })
         <TimecodeScanner
           name={scanRow.name}
           fps={fps}
+          dropFrame={dropFrame}
           readText={readText}
           onClose={() => setScanning(null)}
           onDone={(text, at) => {
