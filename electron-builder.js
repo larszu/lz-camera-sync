@@ -1,7 +1,15 @@
 // Packaging for macOS and Windows. ESM here; the packaged package.json must
 // not say "type": "module" (av-planner-skelett: the universal entry shim is
 // CommonJS and dies otherwise) — extraMetadata fixes only the packaged copy.
-export default {
+//
+// Die Signierung kommt aus scripts/signierung.cjs (lz-lizenz/docs/signierung.md)
+// und greift nur mit gesetzten Secrets; der Baustein ist CommonJS, damit ihn
+// jede electron-builder-Konfiguration laden kann - daher createRequire.
+import { createRequire } from 'node:module';
+
+const { anwenden } = createRequire(import.meta.url)('./scripts/signierung.cjs');
+
+const basis = {
   appId: 'de.zumpelars.lzcamerasync',
   productName: 'LZ Camera Sync',
   copyright: `© ${new Date().getFullYear()} Lars Zumpe Medienproduktion`,
@@ -27,8 +35,9 @@ export default {
     ],
     category: 'public.app-category.video',
     artifactName: 'LZ-Camera-Sync-${version}-${arch}.${ext}',
-    // No paid certificate: ad-hoc signature so Apple Silicon does not call
-    // the app "damaged" (same as cable-planner).
+    // Ohne Zertifikat bleibt es bei der Ad-hoc-Signatur, damit Apple Silicon die
+    // App nicht "damaged" nennt (wie cable-planner); mit Developer-ID-Secrets
+    // entfernt anwenden() diese Zeile und signiert richtig.
     identity: '-',
     // macOS asks before an app reaches devices on the local network; this is
     // the reason it shows (Wi-Fi cameras).
@@ -43,3 +52,5 @@ export default {
     artifactName: 'LZ-Camera-Sync-${version}-${arch}.${ext}',
   },
 }
+
+export default anwenden(basis, { entitlements: 'build/entitlements.mac.plist' });
