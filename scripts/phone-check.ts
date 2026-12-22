@@ -109,6 +109,7 @@ async function iosPage(): Promise<Page> {
       }
     }`
   writeFileSync(index, readFileSync(index, 'utf8').replace('</body>', () => `<script type="module">${agent}</script></body>`))
+  execFileSync('codesign', ['--force', '--sign', '-', '--preserve-metadata=entitlements', copy])
 
   const open = new Map<number, (m: { value?: unknown; error?: string }) => void>()
   let socket: net.Socket | undefined
