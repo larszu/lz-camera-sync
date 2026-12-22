@@ -183,7 +183,7 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
   // The same camera read without a phone in between.
   const direct = new SonySession(camera())
   await direct.open()
-  equal((await stored()).backups['NET-FX3'].values, (await takeSnapshot(direct)).values)
+  equal((await stored()).backups['NET-FX3'].values, (await takeSnapshot(direct, undefined, 'direct')).values)
   await sleep(1000)
   shot('backed-up')
 })
