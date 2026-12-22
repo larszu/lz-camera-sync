@@ -209,7 +209,8 @@
   .with-avatar .avatar { inline-size: 24px; block-size: 24px; font-size: .625rem; }
 
   .update { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-block-end: var(--space-4); background: var(--surface-2); box-shadow: inset 2px 0 var(--accent); color: var(--text-strong); }
-  .update .guide-sony { margin: 0; }
+  .update button { margin-inline-start: auto; }
+  .update-notes { max-block-size: 240px; overflow: auto; margin: 0; padding: var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fs-ui-sm); background: var(--surface-2); color: var(--text-strong); }
 
   /* ── Livebild ─────────────────────────────────────────────── */
   .liveview { aspect-ratio: 16 / 9; background: var(--deep-navy); display: grid; place-items: center; overflow: hidden; margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) 0; }

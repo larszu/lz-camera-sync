@@ -1,7 +1,7 @@
 // Electron main: window plus the two byte pipes the shared core needs.
 // USB: libusb through the optional `usb` module (same path as
 // lz-camera-bridge). TCP: node:net for PTP/IP.
-const { app, BrowserWindow, ipcMain, safeStorage, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, net: electronNet, safeStorage, shell } = require('electron')
 const path = require('node:path')
 const net = require('node:net')
 const { openChannel } = require('./ssh-tunnel.cjs')
@@ -205,28 +205,31 @@ ipcMain.handle('lut:reveal', async () => {
 })
 
 // ── Updates ────────────────────────────────────────────────────────────
-// Releases on GitHub (publish block in electron-builder.js). Windows (NSIS)
-// and Linux (AppImage) download and install on restart. macOS installs only
-// into apps signed with an Apple developer certificate; this one is signed ad
-// hoc, so on a Mac the app announces the new version with a download link.
+// Check, download and install are three steps the operator starts
+// (updates.cjs); only the check also runs once when the window opens.
+const { createUpdates } = require('./updates.cjs')
 
-let updater = null
-function checkForUpdates(win) {
-  if (!app.isPackaged) return
-  try {
-    updater = require('electron-updater').autoUpdater
-  } catch {
-    return
-  }
-  const canInstall = process.platform !== 'darwin'
-  updater.autoDownload = canInstall
-  const tell = (state, info) => win.webContents.send('update', { state, version: info && info.version, canInstall })
-  updater.on('update-available', (info) => tell('available', info))
-  updater.on('update-downloaded', (info) => tell('ready', info))
-  updater.on('error', () => {})
-  updater.checkForUpdates().catch(() => {})
-}
-ipcMain.handle('update:install', () => updater && updater.quitAndInstall())
+let mainWindow = null
+let updates = null
+const theUpdates = () =>
+  (updates ||= createUpdates({
+    installed: app.getVersion(),
+    packaged: app.isPackaged,
+    system: { platform: process.platform, arch: process.arch, env: process.env, translated: app.runningUnderARM64Translation },
+    folder: app.getPath('downloads'),
+    fetch: (url, init) => electronNet.fetch(url, init),
+    updater: () => require('electron-updater'),
+    openPackage: async (file) => {
+      if (process.platform !== 'darwin') return shell.showItemInFolder(file)
+      const error = await shell.openPath(file)
+      if (error) throw new Error(error)
+    },
+    send: (state) => mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.send('update', state),
+  }))
+ipcMain.handle('update:check', () => theUpdates().check())
+ipcMain.handle('update:download', () => theUpdates().download())
+ipcMain.handle('update:cancel', () => theUpdates().cancel())
+ipcMain.handle('update:install', () => theUpdates().install())
 
 // ── Window ─────────────────────────────────────────────────────────────
 
@@ -245,7 +248,8 @@ function createWindow() {
   })
   if (process.env.LZ_DEV_URL) win.loadURL(process.env.LZ_DEV_URL)
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
-  win.webContents.once('did-finish-load', () => checkForUpdates(win))
+  mainWindow = win
+  win.webContents.once('did-finish-load', () => app.isPackaged && theUpdates().check())
 }
 
 app.whenReady().then(createWindow)

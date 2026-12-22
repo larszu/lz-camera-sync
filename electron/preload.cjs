@@ -21,8 +21,17 @@ contextBridge.exposeInMainWorld('lzHost', {
     remove: call('lut:remove'),
     reveal: call('lut:reveal'),
   },
-  onUpdate: (cb) => ipcRenderer.on('update', (_e, info) => cb(info)),
-  installUpdate: call('update:install'),
+  updates: {
+    onState: (cb) => {
+      const listener = (_e, state) => cb(state)
+      ipcRenderer.on('update', listener)
+      return () => ipcRenderer.off('update', listener)
+    },
+    check: call('update:check'),
+    download: call('update:download'),
+    cancel: call('update:cancel'),
+    install: call('update:install'),
+  },
   logins: {
     get: call('login:get'),
     set: call('login:set'),

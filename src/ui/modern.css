@@ -174,7 +174,7 @@
     .sheet { border: 0; border-radius: 28px; background: var(--surface-4); box-shadow: 0 30px 80px -20px #000a; }
     .sheet[open] { @starting-style { opacity: 0; translate: 0 24px; scale: .98; } }
     .sheet-title h2 { font-weight: 900; letter-spacing: -.02em; }
-    .report, .found-list li, .guide > li, .pick-item, .update { border-radius: 16px; }
+    .report, .found-list li, .guide > li, .pick-item, .update, .update-notes { border-radius: 16px; }
     .update { box-shadow: inset 3px 0 var(--accent); }
     .segmented { border: 0; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface-2); }
     .segmented button { border-radius: 999px; background: transparent; min-block-size: 34px; }
