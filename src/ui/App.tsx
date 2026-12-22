@@ -4,6 +4,7 @@ import { BookOpen, Camera, Check, Clock, Crown, ExternalLink, Flame, LayoutGrid,
 import { userLutFromName, ALL_GROUPS, formatValue, groupOf, GROUPS, profileFrom, propertyName, reportOk, sameValue, type ApplyReport, type GlobalSetup, type ModelProfile, type PropValue, type StoredValue } from '../core'
 import { addSimulated, backToPush, backup, cancelPush, undoCancelled, confirmFingerprint, connectFound, connectNetwork, disconnect, discoverCameras, findUsb, FingerprintNeeded, hasHost, deleteLut, hasSavedLogin, LoginNeeded, lutHost, newJob, nickname, uploadLut, pressRec, push, restore, setLiveValue, setupFromCamera, startLiveView, type FoundCamera, type WifiLogin } from './actions'
 import { UpdateBanner, UpdateSheet, useUpdates } from './Updates'
+import { ScenePanel } from './Scenes'
 import { cams, locale, propLabel, t, uiLang, type Key } from './i18n'
 import { sonyPage, WAYS, type Model, type Way } from './guide'
 import { checkpointsDone, jobView, PHASES, type JobView, type Phase } from './job'
@@ -661,7 +662,7 @@ function CameraSheet({ sheet, data, live, onClose, onOperator }: { sheet: SheetS
   const current = new Map(l?.props.map((p) => [p.code, p.current]))
   const priv = new Map(backupSnap?.values.map((v) => [v.code, v.value]))
   const glob = new Map(setup?.values.map((v) => [v.code, v.value]))
-  const [tab, setTab] = useState<'control' | 'compare'>('control')
+  const [tab, setTab] = useState<'control' | 'compare' | 'scenes'>('control')
   const [toAll, setToAll] = useState(false)
   const [pending, setPending] = useState<Set<number>>(new Set())
   const [refused, setRefused] = useState('')
@@ -714,6 +715,9 @@ function CameraSheet({ sheet, data, live, onClose, onOperator }: { sheet: SheetS
             <button role="tab" aria-selected={tab === 'compare'} className={tab === 'compare' ? 'is-on' : ''} onClick={() => setTab('compare')}>
               {t('tabCompare')}
             </button>
+            <button role="tab" aria-selected={tab === 'scenes'} className={tab === 'scenes' ? 'is-on' : ''} onClick={() => setTab('scenes')}>
+              {t('tabScenes')}
+            </button>
           </div>
           {tab === 'control' && (
             <>
@@ -738,6 +742,7 @@ function CameraSheet({ sheet, data, live, onClose, onOperator }: { sheet: SheetS
               <SettingsGrid descs={l.props} values={current} pending={pending} onChange={(c, v) => void change(c, v)} labelsFor={(c) => (c === 0xd03c ? l.baseLooks : undefined)} />
             </>
           )}
+          {tab === 'scenes' && <ScenePanel key={serial} l={l} data={data} />}
           {tab === 'compare' && (
           <div className="table-wrap">
             <table className="table">
