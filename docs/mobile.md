@@ -36,8 +36,26 @@ ML Kit bringt einen Dienst mit, der Nutzungszahlen an Google meldet. `native/lz-
 
 ## iOS
 
+| Teil | Umsetzung | Geprüft |
+| --- | --- | --- |
+| WLAN | TCP über `Network.framework`, nie über Mobilfunk; fehlt die Erlaubnis fürs lokale Netz, sagt die App das | Swift-Tests gegen lokalen Server, Simulator gegen simulierte Kamera; am iPhone **noch nicht** |
+| Anmeldungen | Schlüsselbund, nur auf diesem Gerät | Simulator |
+| Timecode ablesen | Vision-Texterkennung | Simulator mit gezeichnetem Timecode |
+| Export | Speichern-Dialog von iOS | nur gebaut |
+
+```bash
+npm run build
+node scripts/cap-add-ios.mjs && npx cap sync ios   # Xcode; CocoaPods wird nicht gebraucht
+```
+
+`npm run ios:check -- <App.app> <Simulator-UDID>` prüft im Simulator dasselbe wie unter Android. Der Web-View hat dort keine Fernsteuerung, deshalb bekommt eine Kopie der App ein kleines Skript, das seine Aufträge über das TCP des Plugins holt.
+
+Was fehlt:
+
+- **SSH-Tunnel** (Kameras mit Zugriffsauthentifizierung, ab Werk an): Die FX3 nimmt nur `aes128-ctr` und nur die Tastatur-interaktive Anmeldung. Apples `swift-nio-ssh` bietet diese Anmeldeart nicht an; es braucht libssh2 mit einer Krypto-Bibliothek als eigenes Binärpaket. Bis dahin: Zugriffsauthentifizierung an der Kamera ausschalten, die App sagt das auch.
+- **Kamerasuche**: Multicast braucht eine Freigabe von Apple (`com.apple.developer.networking.multicast`) und damit ein Entwicklerkonto. Bis dahin die IP von Hand eingeben.
 - **USB**: iOS gibt Apps keinen Roh-Zugriff auf USB-Bulk-Endpunkte. Möglicher Weg: `ImageCaptureCore` mit `ICCameraDevice.requestSendPTPCommand`, das einzelne PTP-Transaktionen durchreicht. Dann implementiert das Plugin direkt `PtpTransport.transaction` statt einer Byte-Leitung. Ob iOS das für eine FX3 am USB-C-iPhone zulässt, ist ungeprüft.
-- **WLAN**: TCP über `Network.framework` als Plugin für `lzHost.tcp`, für die Zugangs-Authentifizierung zusätzlich SSH. Für eine App im App Store ist das der realistische Weg.
+- **Verteilung**: braucht ein Apple-Entwicklerkonto. Das Release baut deshalb keine iOS-App.
 
 ## Pairing per NFC (Issue #1)
 

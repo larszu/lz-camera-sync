@@ -212,7 +212,7 @@ await check('closing ends a waiting read', async () =>
 await check('logins are kept and forgotten', async () => {
   const login = { user: 'cam', password: 'gehe!m "ü"' }
   await app.run(`await lzHost.logins.set('cam:1', ${JSON.stringify(login)})`)
-  equal(await app.run(`return lzHost.logins.get('cam:1')`), login)
+  equal(await app.run(`const l = await lzHost.logins.get('cam:1'); return [l.user, l.password]`), [login.user, login.password])
   if (!ios) {
     const file = adb('shell', 'run-as', APP, 'cat', 'shared_prefs/lz-camera-logins.xml')
     if (!file.includes('cam:1') || file.includes('gehe')) throw new Error('login missing or readable in the preferences file')

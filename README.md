@@ -110,13 +110,15 @@ quiet LZM tool look. Light and dark follow the system.
 | **Windows** | ✓ libusb, WinUSB driver needed | ✓ | Installer, portable `.exe` |
 | **Linux** | ✓ libusb | ✓ | `.AppImage` |
 | **Android** | built in, not yet tried with a camera | built in, tested against simulated cameras | `.apk` |
-| **iOS** | no raw USB on iOS | native plugin in progress | — (needs an Apple developer account) |
+| **iOS** | no raw USB on iOS | built in for cameras with Access Authentication off, tested against simulated cameras | — (needs an Apple developer account) |
 
 The Android app reaches cameras by itself — USB host, Wi-Fi, the SSH tunnel for
 Access Authentication, the search on the network, logins in the Android Keystore. In
 an emulator it connects over Wi-Fi and backs a simulated FX3 up; no real camera has
-been on a phone yet ([#5](https://github.com/larszu/lz-camera-sync/issues/5)). iOS:
-[#6](https://github.com/larszu/lz-camera-sync/issues/6). Details in
+been on a phone yet ([#5](https://github.com/larszu/lz-camera-sync/issues/5)). On iOS
+you enter the camera's address by hand, and Access Authentication has to be off: the
+SSH tunnel is still missing there
+([#6](https://github.com/larszu/lz-camera-sync/issues/6)). Details in
 [docs/mobile.md](docs/mobile.md).
 
 **First start:** macOS blocks the first start of a downloaded copy (ad-hoc signed,
@@ -150,7 +152,7 @@ default values for it yet. Recall is tested against simulated cameras only.
 ## Timecode check
 
 *Timecode check* below the tiles shows how far the timecodes of several cameras are
-apart, without a cable. In the Android app: *Add camera*, hold the phone in front of
+apart, without a cable. In the phone app: *Add camera*, hold the phone in front of
 the camera's display, next camera. The app reads the running timecode with text
 recognition on the device, waits until several readings agree, ties each to the
 phone's clock and shows the offset in frames; from two frames on it says *jam again*.
@@ -160,9 +162,9 @@ shows in the camera sheet. 29.97 and 59.94 are counted at 30000/1001 and 60000/1
 In the browser and the desktop app you take a photo and type the timecode; the time of
 the photo is the clock. Not yet tried in front of a real camera display.
 
-Text recognition is Google's ML Kit with its model inside the app. No picture leaves
-the phone, and the service with which ML Kit would report usage figures to Google is
-removed from the build.
+Text recognition runs on the phone: Apple's Vision on iOS, Google's ML Kit with its
+model inside the app on Android. No picture leaves the phone, and the service with
+which ML Kit would report usage figures to Google is removed from the build.
 
 ## Checked on a real camera
 
@@ -239,6 +241,8 @@ npm run fake-camera -- --ssh 2222   # with Access Authentication; app with LZ_SS
 npm run dist:mac       # or dist:win, dist:linux
 npx cap add android && npx cap sync android   # phone project, needs the Android SDK and JDK 21
 npm run android:check  # the installed debug app in an emulator against simulated cameras
+node scripts/cap-add-ios.mjs && npx cap sync ios   # Xcode project
+npm run ios:check -- <App.app> <simulator udid>    # the same check in the iOS simulator
 ```
 
 Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml)
