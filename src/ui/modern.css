@@ -113,6 +113,8 @@
     .ring text { rotate: 90deg; transform-origin: 24px 24px; fill: var(--text-strong); font: 800 13px var(--font); }
 
     /* Fortschritt */
+    .scan { border-radius: 16px; }
+    .scan-frame { border-radius: 12px; }
     .progress { block-size: 6px; border-radius: 6px; background: var(--surface-3); }
     .progress span { border-radius: 6px; background: linear-gradient(90deg, var(--cam, var(--accent)), color-mix(in oklab, var(--cam, var(--accent)), #fff 30%)); }
 

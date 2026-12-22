@@ -9,6 +9,12 @@ export function nominalFps(fps: number): number {
   return Math.round(fps)
 }
 
+/** Wirkliche Bilder pro Sekunde: 29.97 steht für 30000/1001. */
+export function trueFps(fps: number): number {
+  const n = nominalFps(fps)
+  return Math.abs(fps - n) < 0.001 ? n : (n * 1000) / 1001
+}
+
 const isDropFrame = (fps: number) => Math.abs(fps - 29.97) < 0.01 || Math.abs(fps - 59.94) < 0.01
 
 /** Typische OCR-Verwechslungen in Ziffern korrigieren. */
@@ -88,12 +94,49 @@ export function timecodeOffsets(readings: TimecodeReading[], thresholdFrames = 1
   const fps = readings[0].fps
   if (readings.some((r) => r.fps !== fps)) throw new Error('Alle Aufnahmen brauchen dieselbe Bildrate.')
   const perDay = framesPerDay(fps)
-  const n = nominalFps(fps)
+  const rate = trueFps(fps)
   const anchor = (r: TimecodeReading) =>
-    timecodeToFrames(r.tc, fps) - Math.round(((r.capturedAtMs - readings[0].capturedAtMs) / 1000) * n)
+    timecodeToFrames(r.tc, fps) - Math.round(((r.capturedAtMs - readings[0].capturedAtMs) / 1000) * rate)
   const base = anchor(readings[0])
   return readings.map((r) => {
     const frames = wrap(anchor(r) - base, perDay)
-    return { cameraId: r.cameraId, frames, seconds: frames / n, needsJam: Math.abs(frames) > thresholdFrames }
+    return { cameraId: r.cameraId, frames, seconds: frames / rate, needsJam: Math.abs(frames) > thresholdFrames }
   })
+}
+
+export type TimecodeSample = { tc: Timecode; atMs: number }
+
+export type ScanResult =
+  | { state: 'searching' }
+  /** Mehrere Lesungen passen zusammen; `sample` liegt in ihrer Mitte. */
+  | { state: 'running'; sample: TimecodeSample }
+  /** Der Zähler steht, z. B. „Rec Run“ ohne laufende Aufnahme: Ein Versatz sagt dann nichts. */
+  | { state: 'standing'; sample: TimecodeSample }
+
+const SCAN_WINDOW = 10
+const SCAN_NEEDED = 4
+const SCAN_SPAN_MS = 400
+
+/**
+ * Aus den letzten Lesungen einer laufenden Texterkennung eine verlässliche machen. Eine einzelne
+ * kann falsch gelesen oder mitten im Bildwechsel aufgenommen sein; gezählt wird, was über
+ * mindestens 0,4 s im Takt der Bildrate weiterläuft.
+ */
+export function settleTimecode(samples: TimecodeSample[], fps: number): ScanResult {
+  const last = samples.slice(-SCAN_WINDOW)
+  const spans = (s: TimecodeSample[]) => s.length >= SCAN_NEEDED && s[s.length - 1].atMs - s[0].atMs >= SCAN_SPAN_MS
+  const frames = last.map((s) => timecodeToFrames(s.tc, fps))
+
+  const moved = frames.reduce((k, f, i) => (f !== frames[frames.length - 1] ? i : k), -1)
+  const still = last.slice(moved + 1)
+  if (spans(still)) return { state: 'standing', sample: still[still.length - 1] }
+
+  const rate = trueFps(fps)
+  const anchors = last.map((s, i) => frames[i] - ((s.atMs - last[0].atMs) / 1000) * rate)
+  const median = [...anchors].sort((a, b) => a - b)[Math.floor(anchors.length / 2)]
+  // Ein Bild Unschärfe beim Ablesen, bei hohen Bildraten etwa ein Bild des Displays.
+  const tolerance = Math.max(1.5, rate * 0.04)
+  const agreeing = last.map((sample, i) => ({ sample, off: Math.abs(anchors[i] - median) })).filter((x) => x.off <= tolerance)
+  if (!spans(agreeing.map((x) => x.sample))) return { state: 'searching' }
+  return { state: 'running', sample: agreeing.reduce((a, b) => (b.off < a.off ? b : a)).sample }
 }

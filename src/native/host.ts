@@ -21,6 +21,7 @@ export interface LzHostPlugin {
   loginGet(o: { key: string }): Promise<{ login?: { user: string; password: string } }>
   loginSet(o: { key: string; user: string; password: string }): Promise<void>
   loginRemove(o: { key: string }): Promise<void>
+  readText(o: { image: string }): Promise<{ lines: string[] }>
   saveFile(o: { name: string; text: string }): Promise<{ saved: boolean }>
 }
 
@@ -60,6 +61,7 @@ export function phoneHost(plugin: LzHostPlugin): LzHost {
       },
       remove: (key) => plugin.loginRemove({ key }),
     },
+    readText: async (jpeg) => (await plugin.readText({ image: toBase64(jpeg) })).lines,
     saveFile: async (name, text) => (await plugin.saveFile({ name, text })).saved,
   }
 }

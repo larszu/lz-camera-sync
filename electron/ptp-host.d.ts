@@ -83,6 +83,8 @@ export interface LzHost {
   }
   /** Where the page cannot download by itself: the system asks for the place. False when the user cancelled. */
   saveFile?(name: string, text: string): Promise<boolean>
+  /** Text in a JPEG, line by line, read on the device. */
+  readText?(jpeg: Uint8Array): Promise<string[]>
   /** SSDP search, about 2.5 s. */
   discover?(): Promise<FoundCamera[]>
   /** Logins per camera, encrypted by the OS key store. Never in localStorage. */

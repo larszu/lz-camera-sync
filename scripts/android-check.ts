@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { SonySession, takeSnapshot, type StoredValue } from '../src/core'
 import { SimulatedCamera } from '../src/core/simulator'
+import { parseTimecode } from '../src/core/timecode'
 import { servePtpIp, serveSsh } from './fake-server'
 
 const APP = 'de.zumpelars.lzcamerasync'
@@ -157,17 +158,36 @@ for (const [type, { port, seen }] of Object.entries(ssh)) {
   })
 }
 
+/** Draws a timecode the way a camera display shows it: light digits on dark. */
+const DRAW = `const draw = (c, text) => {
+  const g = c.getContext('2d')
+  g.fillStyle = '#101418'; g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = '#f2f2f2'; g.font = '700 ' + Math.round(c.width / 11) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillText(text, c.width / 2, c.height / 2)
+}`
+
+await check('text recognition on the device', async () => {
+  const lines = await app.run<string[]>(`${DRAW}
+    const c = Object.assign(document.createElement('canvas'), { width: 900, height: 300 })
+    draw(c, '10:20:30:12')
+    const jpeg = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
+    return lzHost.readText(new Uint8Array(await jpeg.arrayBuffer()))`)
+  equal(lines.map((l) => parseTimecode(l, 25)), [{ h: 10, m: 20, s: 30, f: 12 }])
+  matches(await refusal(`lzHost.readText(new Uint8Array([1, 2, 3]))`), /not a picture/)
+})
+
 const shot = (name: string) => {
   mkdirSync('dist-fake/android', { recursive: true })
   writeFileSync(`dist-fake/android/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }))
 }
+const click = (label: RegExp) =>
+  until(`button ${label}`, () =>
+    app.run<boolean>(`
+      const b = [...document.querySelectorAll('button, summary')].find((b) => !b.disabled && b.checkVisibility() && ${label}.test(b.textContent.trim()))
+      b?.click()
+      return !!b`), 20_000)
+
 await check('on screen: connect over Wi-Fi and back up', async () => {
-  const click = (label: RegExp) =>
-    until(`button ${label}`, () =>
-      app.run<boolean>(`
-        const b = [...document.querySelectorAll('button')].find((b) => !b.disabled && b.checkVisibility() && ${label}.test(b.textContent.trim()))
-        b?.click()
-        return !!b`), 20_000)
   await click(/^(Connect over Wi-Fi|Über WLAN verbinden)$/)
   await click(/^(Access Authentication on the camera|Zugriffsauthentifizierung an der Kamera)$/)
   await app.run(`
@@ -186,6 +206,34 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
   equal((await stored()).backups['NET-FX3'].values, (await takeSnapshot(direct, undefined, 'direct')).values)
   await sleep(1000)
   shot('backed-up')
+})
+
+await check('on screen: two timecodes scanned, 7 frames apart', async () => {
+  // The page's camera is a canvas with a running timecode; reading it is the real text recognition.
+  await app.run(`${DRAW}
+    const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 })
+    window.testOffset = 0
+    setInterval(() => {
+      const f = Math.floor(((performance.timeOrigin + performance.now()) / 1000) * 25) + window.testOffset
+      const p = (n) => String(n).padStart(2, '0')
+      draw(c, [p(Math.floor(f / 90000) % 24), p(Math.floor(f / 1500) % 60), p(Math.floor(f / 25) % 60), p(f % 25)].join(':'))
+    }, 10)
+    navigator.mediaDevices.getUserMedia = async () => c.captureStream(25)`)
+  const rows = () => app.run<{ text: string; offset: string }[]>(`return [...document.querySelectorAll('.timecode-panel tbody tr')].map((r) => ({ text: r.cells[2].querySelector('input').value, offset: r.cells[3].textContent }))`)
+  await click(/^(Timecode check|Timecode prüfen)$/)
+  await click(/^(Add camera|Kamera hinzufügen)$/)
+  await sleep(700)
+  shot('scan')
+  await until('first timecode', async () => (await rows())[0]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
+  await app.run(`window.testOffset = 7`)
+  // The connected camera is the first row, the second one is not connected.
+  await app.run(`[...document.querySelectorAll('.timecode-panel button')].at(-1).click()`)
+  await until('second timecode', async () => (await rows())[1]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
+  shot('scanned')
+  const [, second] = await rows()
+  const frames = Number(matches(second.offset, /^\+(\d+) /)[1])
+  // Whole frames are read at any moment within a frame: one to either side is exact.
+  if (Math.abs(frames - 7) > 1) throw new Error(`offset ${frames}, expected 7`)
 })
 
 app.close()
