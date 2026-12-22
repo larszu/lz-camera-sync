@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { licences, licenceText, packageOf, shippedPackages } from './licences.mjs'
 import { librariesIn, missingIn } from './android-licences.mjs'
 
-const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url))
+const file = (path) => readFileSync(at(path), 'utf8')
 
 test('the build writes the licence texts of every shipped package', () => {
   let out
-  const bundled = new URL('../node_modules/@capacitor/core/dist/index.js', import.meta.url).pathname
+  const bundled = at('node_modules/@capacitor/core/dist/index.js')
   licences().generateBundle.call({ getModuleIds: () => [bundled], emitFile: (f) => { out = f } })
   assert.equal(out.fileName, 'licences.txt')
   for (const part of ['SIL OPEN FONT LICENSE', 'Copyright (c) Meta Platforms', '\n@capacitor/core ', '\nssh2 ', 'JCraft', 'Legion of the Bouncy Castle']) assert.ok(out.source.includes(part), part)
@@ -18,7 +20,7 @@ test('the build writes the licence texts of every shipped package', () => {
 })
 
 test('a package without a text stops the build', () => {
-  assert.throws(() => licenceText(new URL('../native/lz-host', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), /no licence text/)
+  assert.throws(() => licenceText(at('native/lz-host')), /no licence text/)
 })
 
 test('finds the package of a bundled module', () => {
