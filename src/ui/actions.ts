@@ -7,6 +7,7 @@ import {
   type Scene,
   type StoredValue,
   undoValues,
+  reportOk,
   profileFrom,
   DPC_MovieRecButtonHold,
   setupFromSnapshot,
@@ -359,7 +360,8 @@ async function writeScene(serial: string, values: StoredValue[], undoable: boole
   try {
     const before = await l.session.readAll()
     const report = await apply(l.session, values, { onProgress: progress(serial) })
-    const sceneUndo = undoable ? undoValues(before, report) : undefined
+    // An undo the camera took only in part stays available and can be repeated.
+    const sceneUndo = undoable ? undoValues(before, report) : reportOk(report) ? undefined : values
     patchLive(serial, { report, sceneUndo, props: await l.session.readAll() })
   } catch (e) {
     patchLive(serial, { error: (e as Error).message })
