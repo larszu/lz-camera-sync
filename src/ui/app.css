@@ -169,6 +169,7 @@
     transition: opacity var(--dur-3) var(--ease), translate var(--dur-3) var(--ease), overlay var(--dur-3) allow-discrete, display var(--dur-3) allow-discrete;
   }
   .sheet[open] { @starting-style { opacity: 0; translate: 0 8px; } }
+  .licences { inline-size: 100%; block-size: min(640px, 65vh); border: 1px solid var(--line-2); background: #fff; color-scheme: light; }
   .sheet.is-wide { inline-size: min(980px, calc(100vw - 32px)); }
   .sheet::backdrop { background: var(--scrim); backdrop-filter: blur(4px); }
   .sheet-body { padding: var(--space-6); }

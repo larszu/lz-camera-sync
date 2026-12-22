@@ -56,6 +56,11 @@ jobs:
       - name: Plugin tests and APK
         working-directory: android
         run: ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Licence texts for every library in the APK
+        shell: bash
+        run: |
+          (cd android && ./gradlew -q :app:dependencies --configuration debugRuntimeClasspath --no-daemon) > "$RUNNER_TEMP/libraries.txt"
+          node scripts/android-licences.mjs --check "$RUNNER_TEMP/libraries.txt"
       - name: ML Kit must not report to Google
         run: |
           manifest="$(find android/app/build/intermediates/merged_manifest* -path '*ebug*' -name AndroidManifest.xml | head -1)"

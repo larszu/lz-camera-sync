@@ -28,6 +28,7 @@ type SheetState =
   | { kind: 'setup'; id?: string }
   | { kind: 'luts' }
   | { kind: 'update' }
+  | { kind: 'licences' }
   | { kind: 'fingerprint'; fp: FingerprintNeeded; retry: () => void }
   | { kind: 'login'; camera: FoundCamera; wrong: boolean }
   | null
@@ -211,7 +212,11 @@ export function App() {
           retry()
         }}
       />
-      <MenuSheet open={sheet?.kind === 'menu'} data={data} onClose={() => setSheet(null)} onEditSetup={(id) => setSheet({ kind: 'setup', id })} onLuts={() => setSheet({ kind: 'luts' })} onUpdate={() => setSheet({ kind: 'update' })} />
+      <MenuSheet open={sheet?.kind === 'menu'} data={data} onClose={() => setSheet(null)} onEditSetup={(id) => setSheet({ kind: 'setup', id })} onLuts={() => setSheet({ kind: 'luts' })} onUpdate={() => setSheet({ kind: 'update' })} onLicences={() => setSheet({ kind: 'licences' })} />
+      <Sheet wide open={sheet?.kind === 'licences'} onClose={() => setSheet(null)} title={t('licences')}>
+        {/* A frame, not fetch(): the desktop app opens from disk, where fetch is refused. */}
+        <iframe className="licences" src="licences.txt" title={t('licences')} />
+      </Sheet>
       <UpdateSheet open={sheet?.kind === 'update'} state={updates} busy={busy || live.some((l) => l.busy)} onClose={() => setSheet(null)} />
       <GuideSheet open={sheet?.kind === 'guide'} onClose={() => setSheet(null)} />
       <SetupSheet sheet={sheet} data={data} live={live} onClose={() => setSheet(null)} />
@@ -973,7 +978,7 @@ function FingerprintSheet({ sheet, onClose, onConfirm }: { sheet: SheetState; on
 type Theme = 'system' | 'light' | 'dark'
 type Look = 'modern' | 'classic'
 
-function MenuSheet({ open, data, onClose, onEditSetup, onLuts, onUpdate }: { open: boolean; data: Persisted; onClose: () => void; onEditSetup: (id?: string) => void; onLuts: () => void; onUpdate: () => void }) {
+function MenuSheet({ open, data, onClose, onEditSetup, onLuts, onUpdate, onLicences }: { open: boolean; data: Persisted; onClose: () => void; onEditSetup: (id?: string) => void; onLuts: () => void; onUpdate: () => void; onLicences: () => void }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       return (localStorage.getItem('lz-camera-sync/theme') as Theme) || 'system'
@@ -1091,6 +1096,7 @@ function MenuSheet({ open, data, onClose, onEditSetup, onLuts, onUpdate }: { ope
       {exportError && <p className="hint" role="alert">{exportError}</p>}
       <div className="row">
         {window.lzHost?.updates && <button onClick={onUpdate}>{t('updateCheck')}</button>}
+        <button className="ghost" onClick={onLicences}>{t('licences')}</button>
         <span className="muted small">v{__APP_VERSION__}</span>
       </div>
     </Sheet>
