@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
@@ -62,10 +63,11 @@ final class LoginStore {
         byte[] secret = c.doFinal(text.getBytes(StandardCharsets.UTF_8));
         byte[] all = Arrays.copyOf(c.getIV(), IV + secret.length);
         System.arraycopy(secret, 0, all, IV, secret.length);
-        prefs.edit().putString(name, Base64.encodeToString(all, Base64.NO_WRAP)).apply();
+        // Written before the answer: the app may be closed right after the first connection.
+        if (!prefs.edit().putString(name, Base64.encodeToString(all, Base64.NO_WRAP)).commit()) throw new IOException("login could not be stored");
     }
 
     synchronized void remove(String name) {
-        prefs.edit().remove(name).apply();
+        prefs.edit().remove(name).commit();
     }
 }

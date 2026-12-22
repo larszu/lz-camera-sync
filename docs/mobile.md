@@ -27,7 +27,7 @@ cd android && ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug
 | Anmeldungen | AES-GCM, Schlüssel im Android Keystore | Emulator |
 | Export | Speichern-Dialog von Android, weil der Web-View nicht herunterladen kann | nur gebaut |
 
-`npm run android:check` startet simulierte Kameras am Rechner und bedient die installierte Debug-App im Emulator: Verbinden, Sichern, Fehlerfälle. In der CI läuft das bei jedem Pull Request (Android 14).
+`npm run android:check` startet simulierte Kameras am Rechner und bedient die installierte Debug-App im Emulator: Verbinden, Sichern, Fehlerfälle. In der CI läuft das bei jedem Pull Request (Android 15).
 
 **Noch zu prüfen mit Handy und FX3:** USB-Erlaubnis und vollständiger Job über USB-C, WLAN mit und ohne Zugriffsauthentifizierung, automatische Suche, Verhalten wenn die App in den Hintergrund geht.
 
