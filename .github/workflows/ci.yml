@@ -29,3 +29,45 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # The phone app with its native plugin: Java tests, APK, then the app in an
+  # emulator against simulated cameras on the runner (scripts/android-check.ts).
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap add android && npx cap sync android
+      - name: Plugin tests and APK
+        working-directory: android
+        run: ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Allow KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: adb install -r android/app/build/outputs/apk/debug/app-debug.apk && npm run android:check
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-check
+          path: |
+            dist-fake/android/*.png
+            native/lz-host/android/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 3

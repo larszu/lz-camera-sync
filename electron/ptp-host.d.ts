@@ -1,7 +1,7 @@
 /**
  * What the native shell gives the shared UI: byte pipes, nothing more.
- * Electron implements it in preload.cjs; a Capacitor plugin implements the
- * same shape on the phone (see docs/mobile.md).
+ * Electron implements it in preload.cjs, src/native/host.ts implements the
+ * same shape on the phone, on top of the plugin in native/lz-host.
  */
 export interface UsbCameraInfo {
   id: string
@@ -15,6 +15,8 @@ export interface SshLogin {
   password: string
   /** SHA256:… or MD5 hex, as confirmed against the camera's menu. */
   fingerprint?: string
+  /** Only for tests against a local server; a camera always listens on 22. */
+  port?: number
 }
 
 /** A camera that answered the SSDP search (Sony DigitalImaging service). */
@@ -79,6 +81,8 @@ export interface LzHost {
     remove(name: string): Promise<void>
     reveal(): Promise<string>
   }
+  /** Where the page cannot download by itself: the system asks for the place. False when the user cancelled. */
+  saveFile?(name: string, text: string): Promise<boolean>
   /** SSDP search, about 2.5 s. */
   discover?(): Promise<FoundCamera[]>
   /** Logins per camera, encrypted by the OS key store. Never in localStorage. */

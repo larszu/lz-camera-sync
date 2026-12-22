@@ -1,0 +1,12 @@
+{
+  "name": "lz-host",
+  "version": "1.0.0",
+  "private": true,
+  "description": "window.lzHost on the phone: USB, TCP, SSH tunnel, camera search and stored logins for LZ Camera Sync.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

@@ -8,3 +8,6 @@ android/.gradle
 android/
 ios/
 dist-fake
+
+native/lz-host/android/build/
+native/lz-host/android/.gradle/

@@ -61,12 +61,31 @@ async function attach(transport: PtpTransport, kind: Live['transport'], address:
 
 export const hasHost = () => !!host()
 
+/** A file for the user: a download, or the system's save dialog in the phone app. */
+export async function saveJson(name: string, text: string): Promise<void> {
+  const save = host()?.saveFile
+  if (save) {
+    await save(name, text)
+    return
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 export async function findUsb(): Promise<{ found: number; reason?: string }> {
   const usb = host()?.usb
   if (!usb) return { found: 0, reason: 'no-host' }
   const { devices, reason } = await usb.list()
   for (const dev of devices) {
-    await usb.open(dev.id)
+    try {
+      await usb.open(dev.id)
+    } catch (e) {
+      throw (e as Error).message === 'usb-permission-denied' ? new Error(t('usbDenied', { model: dev.model })) : e
+    }
     const pipe: BytePipe = {
       write: (b) => usb.write(dev.id, b),
       read: () => usb.read(dev.id),
