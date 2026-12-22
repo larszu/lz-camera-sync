@@ -1,10 +1,13 @@
 package de.zumpelars.lzhost;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.hardware.usb.UsbDevice;
 import android.net.Uri;
 import android.util.Base64;
+import android.view.Window;
 import androidx.activity.result.ActivityResult;
+import androidx.core.view.WindowCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -64,6 +67,19 @@ public class LzHostPlugin extends Plugin {
         usb = new UsbCameras(getContext());
         logins = new LoginStore(getContext());
         reader = new TextReader();
+        readableStatusBar(getContext().getResources().getConfiguration());
+    }
+
+    /** Dark clock and battery on the light page, light ones on the dark page. The page follows the system the same way. */
+    private void readableStatusBar(Configuration c) {
+        boolean night = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        Window window = getActivity().getWindow();
+        getActivity().runOnUiThread(() -> WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(!night));
+    }
+
+    @Override
+    protected void handleOnConfigurationChanged(Configuration c) {
+        readableStatusBar(c);
     }
 
     @Override
