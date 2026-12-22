@@ -171,7 +171,13 @@ await check('text recognition on the device', async () => {
     const c = Object.assign(document.createElement('canvas'), { width: 900, height: 300 })
     draw(c, '10:20:30:12')
     const jpeg = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
-    return lzHost.readText(new Uint8Array(await jpeg.arrayBuffer()))`)
+    const bytes = new Uint8Array(await jpeg.arrayBuffer())
+    const lines = await lzHost.readText(bytes)
+    const start = performance.now()
+    await lzHost.readText(bytes)
+    window.testReadMs = performance.now() - start
+    return lines`)
+  console.log(`      one picture takes ${Math.round(await app.run<number>(`return window.testReadMs`))} ms`)
   equal(lines.map((l) => parseTimecode(l, 25)), [{ h: 10, m: 20, s: 30, f: 12 }])
   matches(await refusal(`lzHost.readText(new Uint8Array([1, 2, 3]))`), /not a picture/)
 })
@@ -211,13 +217,13 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
 await check('on screen: two timecodes scanned, 7 frames apart', async () => {
   // The page's camera is a canvas with a running timecode; reading it is the real text recognition.
   await app.run(`${DRAW}
-    const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 })
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
     window.testOffset = 0
     setInterval(() => {
       const f = Math.floor(((performance.timeOrigin + performance.now()) / 1000) * 25) + window.testOffset
       const p = (n) => String(n).padStart(2, '0')
       draw(c, [p(Math.floor(f / 90000) % 24), p(Math.floor(f / 1500) % 60), p(Math.floor(f / 25) % 60), p(f % 25)].join(':'))
-    }, 10)
+    }, 40)
     navigator.mediaDevices.getUserMedia = async () => c.captureStream(25)`)
   const rows = () => app.run<{ text: string; offset: string }[]>(`return [...document.querySelectorAll('.timecode-panel tbody tr')].map((r) => ({ text: r.cells[2].querySelector('input').value, offset: r.cells[3].textContent }))`)
   await click(/^(Timecode check|Timecode prüfen)$/)

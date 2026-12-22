@@ -38,7 +38,7 @@ function Finder({ fps, readText, onDone }: { fps: number; readText: ReadText; on
       const scale = Math.min(1, MAX_WIDTH / w)
       canvas.width = Math.round(w * scale)
       canvas.height = Math.round(h * scale)
-      canvas.getContext('2d')!.drawImage(v, v.videoWidth * FRAME.x, v.videoHeight * FRAME.y, w, h, 0, 0, canvas.width, canvas.height)
+      canvas.getContext('2d', { willReadFrequently: true })!.drawImage(v, v.videoWidth * FRAME.x, v.videoHeight * FRAME.y, w, h, 0, 0, canvas.width, canvas.height)
       const jpeg = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.9))
       if (!jpeg) return
       const lines = await readText(new Uint8Array(await jpeg.arrayBuffer()))
