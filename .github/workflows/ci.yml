@@ -56,6 +56,11 @@ jobs:
       - name: Plugin tests and APK
         working-directory: android
         run: ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: ML Kit must not report to Google
+        run: |
+          manifest="$(find android/app/build/intermediates/merged_manifest* -path '*ebug*' -name AndroidManifest.xml | head -1)"
+          grep -c 'com.google.mlkit' "$manifest"
+          ! grep -n 'TransportBackendDiscovery' "$manifest"
       - name: Allow KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -11,6 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { SonySession, takeSnapshot, type StoredValue } from '../src/core'
 import { SimulatedCamera } from '../src/core/simulator'
+import { parseTimecode } from '../src/core/timecode'
 import { servePtpIp, serveSsh } from './fake-server'
 
 const APP = 'de.zumpelars.lzcamerasync'
@@ -95,6 +96,14 @@ const ssh = {
   rsa: { port: 2223, ...(await serveSsh(new SimulatedCamera({ serial: 'SSH-RSA' }), 2223, 'rsa')) },
 }
 
+// An emulator counts as booted before its Wi-Fi is up; until then no camera can be reached.
+await until('Wi-Fi of the emulator', () => {
+  const status = adb('shell', 'cmd', 'wifi', 'status')
+  const address = adb('shell', 'ip', '-4', 'addr', 'show', 'wlan0')
+  if (/^Wifi is connected/m.test(status) && address.includes('inet ')) return true
+  throw new Error(`${status.slice(0, 200)} ${address}`.replace(/\s+/g, ' '))
+}, 120_000)
+
 adb('shell', 'am', 'force-stop', APP)
 adb('shell', 'pm', 'clear', APP)
 adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`)
@@ -157,17 +166,42 @@ for (const [type, { port, seen }] of Object.entries(ssh)) {
   })
 }
 
+/** Draws a timecode the way a camera display shows it: light digits on dark. */
+const DRAW = `const draw = (c, text) => {
+  const g = c.getContext('2d')
+  g.fillStyle = '#101418'; g.fillRect(0, 0, c.width, c.height)
+  g.fillStyle = '#f2f2f2'; g.font = '700 ' + Math.round(c.width / 11) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillText(text, c.width / 2, c.height / 2)
+}`
+
+await check('text recognition on the device', async () => {
+  const lines = await app.run<string[]>(`${DRAW}
+    const c = Object.assign(document.createElement('canvas'), { width: 900, height: 300 })
+    draw(c, '10:20:30:12')
+    const jpeg = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
+    const bytes = new Uint8Array(await jpeg.arrayBuffer())
+    const lines = await lzHost.readText(bytes)
+    const start = performance.now()
+    await lzHost.readText(bytes)
+    window.testReadMs = performance.now() - start
+    return lines`)
+  console.log(`      one picture takes ${Math.round(await app.run<number>(`return window.testReadMs`))} ms`)
+  equal(lines.map((l) => parseTimecode(l, 25)), [{ h: 10, m: 20, s: 30, f: 12 }])
+  matches(await refusal(`lzHost.readText(new Uint8Array([1, 2, 3]))`), /not a picture/)
+})
+
 const shot = (name: string) => {
   mkdirSync('dist-fake/android', { recursive: true })
   writeFileSync(`dist-fake/android/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }))
 }
+const click = (label: RegExp) =>
+  until(`button ${label}`, () =>
+    app.run<boolean>(`
+      const b = [...document.querySelectorAll('button, summary')].find((b) => !b.disabled && b.checkVisibility() && ${label}.test(b.textContent.trim()))
+      b?.click()
+      return !!b`), 20_000)
+
 await check('on screen: connect over Wi-Fi and back up', async () => {
-  const click = (label: RegExp) =>
-    until(`button ${label}`, () =>
-      app.run<boolean>(`
-        const b = [...document.querySelectorAll('button')].find((b) => !b.disabled && b.checkVisibility() && ${label}.test(b.textContent.trim()))
-        b?.click()
-        return !!b`), 20_000)
   await click(/^(Connect over Wi-Fi|Über WLAN verbinden)$/)
   await click(/^(Access Authentication on the camera|Zugriffsauthentifizierung an der Kamera)$/)
   await app.run(`
@@ -186,6 +220,63 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
   equal((await stored()).backups['NET-FX3'].values, (await takeSnapshot(direct, undefined, 'direct')).values)
   await sleep(1000)
   shot('backed-up')
+})
+
+await check('on screen: two timecodes scanned, 7 frames apart', async () => {
+  // The page's camera is a canvas with a running timecode; reading it is the real text recognition.
+  // Like a real one it says when each picture was taken. So the next picture is drawn only after the
+  // page asked for it: an emulator shows pictures up to 0.1 s late, and never equally late.
+  await app.run(`${DRAW}
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
+    window.testOffset = 0
+    let track, takenAt = 0
+    const take = () => {
+      takenAt = performance.now()
+      const f = Math.floor(((performance.timeOrigin + takenAt) / 1000) * 25) + window.testOffset
+      const p = (n) => String(n).padStart(2, '0')
+      draw(c, [p(Math.floor(f / 90000) % 24), p(Math.floor(f / 1500) % 60), p(Math.floor(f / 25) % 60), p(f % 25)].join(':'))
+      track.requestFrame()
+    }
+    // On the prototype: WebKit may drop navigator.mediaDevices, and with it what was set on it.
+    MediaDevices.prototype.getUserMedia = async () => {
+      const stream = c.captureStream(0)
+      track = stream.getVideoTracks()[0]
+      setTimeout(take)
+      return stream
+    }
+    const next = HTMLVideoElement.prototype.requestVideoFrameCallback
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (shown) {
+      const again = setInterval(take, 1000)
+      setTimeout(take, 40)
+      return next.call(this, (now, meta) => {
+        clearInterval(again)
+        shown(now, { ...meta, captureTime: takenAt })
+      })
+    }`)
+  const rows = () => app.run<{ text: string; offset: string }[]>(`return [...document.querySelectorAll('.timecode-panel tbody tr')].map((r) => ({ text: r.cells[2].querySelector('input').value, offset: r.cells[3].textContent }))`)
+  await click(/^(Timecode check|Timecode prüfen)$/)
+  // The connected camera comes first; the second row is not connected.
+  const addCamera = () => app.run(`[...document.querySelectorAll('.timecode-panel button')].at(-1).click()`)
+  await addCamera()
+  await sleep(700)
+  shot('scan')
+  // What the scanner read and when, to tell a slow emulator from a wrong reading.
+  await app.run(`window.testSeen = []; new MutationObserver(() => { const e = document.querySelector('.scan-seen'); if (e) window.testSeen.push([Math.round(performance.now()), e.textContent]) }).observe(document.body, { subtree: true, childList: true, characterData: true })`)
+  // An emulator without a graphics card takes seconds per picture.
+  const scanned = (what: string, row: number) =>
+    until(what, async () => (await rows())[row]?.text && !(await app.run(`return !!document.querySelector('.scan')`)), 180_000).catch(async (e: Error) => {
+      shot('scan-failed')
+      throw new Error(`${e.message}; ${await app.run<string>(`return JSON.stringify([document.querySelector('.scan ~ [role=alert]')?.textContent, document.querySelector('.scan video')?.videoWidth, window.testSeen.slice(-30)])`)}`)
+    })
+  await scanned('first timecode', 0)
+  await app.run(`window.testOffset = 7`)
+  await addCamera()
+  await scanned('second timecode', 1)
+  shot('scanned')
+  const [, second] = await rows()
+  const frames = Number(matches(second.offset, /^\+(\d+) /)[1])
+  // Whole frames are read at any moment within a frame: one to either side is exact.
+  if (Math.abs(frames - 7) > 1) throw new Error(`offset ${frames}, expected 7`)
 })
 
 app.close()

@@ -1,4 +1,4 @@
-import { TimecodePanel } from './Timecode'
+import { signed, TimecodePanel } from './Timecode'
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 import { BookOpen, Camera, Check, Clock, Crown, ExternalLink, Flame, LayoutGrid, Menu, Plus, RefreshCw, Table2, Trophy, Undo2, Usb, Wifi } from 'lucide-react'
 import { userLutFromName, ALL_GROUPS, formatValue, groupOf, GROUPS, profileFrom, propertyName, reportOk, sameValue, type ApplyReport, type GlobalSetup, type ModelProfile, type PropValue, type StoredValue } from '../core'
@@ -196,7 +196,7 @@ export function App() {
         </section>
       )}
 
-      <TimecodePanel />
+      <TimecodePanel live={live} data={data} />
 
       <CameraSheet sheet={sheet} data={data} live={live} onClose={() => setSheet(null)} onOperator={(serial) => setSheet({ kind: 'operator', serial })} />
       <OperatorSheet sheet={sheet} data={data} onClose={() => setSheet(null)} />
@@ -701,6 +701,14 @@ function CameraSheet({ sheet, data, live, onClose, onOperator }: { sheet: SheetS
             <dd>{cam?.model}</dd>
             <dt>{t('lastBackup')}</dt>
             <dd>{when(backupSnap?.takenAt)}</dd>
+            {cam?.timecode && (
+              <>
+                <dt>{t('tcTitle')}</dt>
+                <dd>
+                  {cam.timecode.reference === cam.label ? t('tcReference') : `${t('tcAgainst', { n: signed(cam.timecode.frames), name: cam.timecode.reference })} · ${cam.timecode.needsJam ? t('tcJam') : t('tcOk')}`} ({when(cam.timecode.at)})
+                </dd>
+              </>
+            )}
             {Object.values(data.hosts).some((h) => h.fingerprint) && l.transport === 'ptpip' && (
               <>
                 <dt>{t('fingerprint')}</dt>

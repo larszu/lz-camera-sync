@@ -57,6 +57,7 @@ public class LzHostPlugin extends Plugin {
     private Discovery discovery;
     private UsbCameras usb;
     private LoginStore logins;
+    private TextReader reader;
 
     @Override
     public void load() {
@@ -65,6 +66,7 @@ public class LzHostPlugin extends Plugin {
         discovery = new Discovery(network);
         usb = new UsbCameras(getContext());
         logins = new LoginStore(getContext());
+        reader = new TextReader();
         readableStatusBar(getContext().getResources().getConfiguration());
     }
 
@@ -84,6 +86,7 @@ public class LzHostPlugin extends Plugin {
     protected void handleOnDestroy() {
         for (String id : lines.keySet()) closeLine(id);
         usb.closeAll();
+        reader.close();
         io.shutdown();
     }
 
@@ -307,6 +310,17 @@ public class LzHostPlugin extends Plugin {
         run(io, call, () -> {
             logins.remove(call.getString("key", ""));
             return null;
+        });
+    }
+
+    // ── Text in a picture (timecode on a camera's display) ───────────────
+
+    @PluginMethod
+    public void readText(PluginCall call) {
+        run(io, call, () -> {
+            JSArray lines = new JSArray();
+            for (String line : reader.lines(Base64.decode(call.getString("image", ""), Base64.NO_WRAP))) lines.put(line);
+            return new JSObject().put("lines", lines);
         });
     }
 

@@ -17,6 +17,8 @@ export interface KnownCamera {
   model: string
   label: string
   operatorId?: string
+  /** Last timecode check: frames ahead (+) or behind (−) the reference camera. */
+  timecode?: { frames: number; needsJam: boolean; reference: string; at: string }
 }
 
 export type CameraState = 'private' | 'global' | 'restored'

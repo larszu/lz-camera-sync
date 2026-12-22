@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To send camera traffic through the Wi-Fi even when mobile data is the default network. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Phones without USB host still get the Wi-Fi part. -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+
+    <!-- Reading the timecode off a camera's display. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <application>
+        <!-- ML Kit reports usage figures to Google through this service. Without it nothing is sent. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+    </application>
 </manifest>
