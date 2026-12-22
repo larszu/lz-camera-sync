@@ -147,6 +147,23 @@ name, model, firmware, date, and per setting code, name, PTP data type and value
 holds no serial number. There is no factory reset: no documented command or verified
 default values for it yet. Recall is tested against simulated cameras only.
 
+## Timecode check
+
+*Timecode check* below the tiles shows how far the timecodes of several cameras are
+apart, without a cable. In the Android app: *Add camera*, hold the phone in front of
+the camera's display, next camera. The app reads the running timecode with text
+recognition on the device, waits until several readings agree, ties each to the
+phone's clock and shows the offset in frames; from two frames on it says *jam again*.
+A timecode that stands still is named as such. The result stays with the camera and
+shows in the camera sheet. 29.97 and 59.94 are counted at 30000/1001 and 60000/1001.
+
+In the browser and the desktop app you take a photo and type the timecode; the time of
+the photo is the clock. Not yet tried in front of a real camera display.
+
+Text recognition is Google's ML Kit with its model inside the app. No picture leaves
+the phone, and the service with which ML Kit would report usage figures to Google is
+removed from the build.
+
 ## Checked on a real camera
 
 **FX3, firmware 7.00, over Wi-Fi with Access Authentication** (2026-10-07): tunnel,
@@ -240,7 +257,3 @@ to use.
 Source available, not open source. Free to use the released builds, including
 commercially; no redistribution or derivative works without written consent. See
 [LICENSE](LICENSE).
-
-## Timecode-Versatz (Kern)
-
-`src/core/timecode.ts` liest einen Timecode toleriert aus Erkennungstext (`parseTimecode`, inkl. Drop-Frame) und berechnet je Kamera den Versatz in Bildern gegen die Handyuhr (`timecodeOffsets`, Hinweis „neu jammen“ ab Schwelle). In der App prüft der Bereich **Timecode prüfen**: Foto vom Kameradisplay (die Aufnahmezeit des Fotos ist die Handyuhr), Text per Browser-Texterkennung falls vorhanden, sonst abtippen; je Kamera Versatz in Bildern und Hinweis „neu jammen“. Die native ML-Kit-Erkennung folgt mit dem Plugin (#5).

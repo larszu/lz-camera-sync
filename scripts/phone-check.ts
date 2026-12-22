@@ -256,7 +256,13 @@ await check('text recognition on the device', async () => {
     const c = Object.assign(document.createElement('canvas'), { width: 900, height: 300 })
     draw(c, '10:20:30:12')
     const jpeg = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
-    return lzHost.readText(new Uint8Array(await jpeg.arrayBuffer()))`)
+    const bytes = new Uint8Array(await jpeg.arrayBuffer())
+    const lines = await lzHost.readText(bytes)
+    const start = performance.now()
+    await lzHost.readText(bytes)
+    window.testReadMs = performance.now() - start
+    return lines`)
+  console.log(`      one picture takes ${Math.round(await app.run<number>(`return window.testReadMs`))} ms`)
   equal(lines.map((l) => parseTimecode(l, 25)), [{ h: 10, m: 20, s: 30, f: 12 }])
   matches(await refusal(`lzHost.readText(new Uint8Array([1, 2, 3]))`), /not a picture/)
 })
@@ -298,13 +304,13 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
 await check('on screen: two timecodes scanned, 7 frames apart', async () => {
   // The page's camera is a canvas with a running timecode; reading it is the real text recognition.
   await app.run(`${DRAW}
-    const c = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 })
+    const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
     window.testOffset = 0
     setInterval(() => {
       const f = Math.floor(((performance.timeOrigin + performance.now()) / 1000) * 25) + window.testOffset
       const p = (n) => String(n).padStart(2, '0')
       draw(c, [p(Math.floor(f / 90000) % 24), p(Math.floor(f / 1500) % 60), p(Math.floor(f / 25) % 60), p(f % 25)].join(':'))
-    }, 10)
+    }, 40)
     navigator.mediaDevices.getUserMedia = async () => c.captureStream(25)`)
   const rows = () => app.run<{ text: string; offset: string }[]>(`return [...document.querySelectorAll('.timecode-panel tbody tr')].map((r) => ({ text: r.cells[2].querySelector('input').value, offset: r.cells[3].textContent }))`)
   await click(/^(Timecode check|Timecode prüfen)$/)
@@ -313,10 +319,18 @@ await check('on screen: two timecodes scanned, 7 frames apart', async () => {
   await addCamera()
   await sleep(700)
   shot('scan')
-  await until('first timecode', async () => (await rows())[0]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
+  // What the scanner read and when, to tell a slow emulator from a wrong reading.
+  await app.run(`window.testSeen = []; new MutationObserver(() => { const e = document.querySelector('.scan-seen'); if (e) window.testSeen.push([Math.round(performance.now()), e.textContent]) }).observe(document.body, { subtree: true, childList: true, characterData: true })`)
+  // An emulator without a graphics card takes seconds per picture.
+  const scanned = (what: string, row: number) =>
+    until(what, async () => (await rows())[row]?.text && !(await app.run(`return !!document.querySelector('.scan')`)), 180_000).catch(async (e: Error) => {
+      shot('scan-failed')
+      throw new Error(`${e.message}; ${await app.run<string>(`return JSON.stringify([document.querySelector('.scan ~ [role=alert]')?.textContent, document.querySelector('.scan video')?.videoWidth, window.testSeen.slice(-30)])`)}`)
+    })
+  await scanned('first timecode', 0)
   await app.run(`window.testOffset = 7`)
   await addCamera()
-  await until('second timecode', async () => (await rows())[1]?.text && !(await app.run(`return !!document.querySelector('.scan')`)))
+  await scanned('second timecode', 1)
   shot('scanned')
   const [, second] = await rows()
   const frames = Number(matches(second.offset, /^\+(\d+) /)[1])
