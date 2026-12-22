@@ -2,6 +2,12 @@
 
 import {
   apply,
+  pickFrom,
+  sceneFrom,
+  type Scene,
+  type StoredValue,
+  undoValues,
+  reportOk,
   profileFrom,
   DPC_MovieRecButtonHold,
   setupFromSnapshot,
@@ -332,6 +338,41 @@ export function newJob(): void {
   update((d) => ({ ...d, states: {} }))
   setLive((all) => all.map((l) => ({ ...l, report: undefined, error: undefined, cancelled: false, written: 0, clockSet: false })))
 }
+
+// ── Camera scenes ────────────────────────────────────────────────────────
+
+/** Save what the camera holds now as a scene. Reads only. Returns its id. */
+export async function saveScene(serial: string, name: string): Promise<string> {
+  const l = getLive().find((x) => x.serial === serial)
+  if (!l) throw new Error('camera not connected')
+  const props = await l.session.readAll()
+  patchLive(serial, { props })
+  const scene = sceneFrom(props, l.session.info, name, newId())
+  update((d) => ({ ...d, scenes: [scene, ...(d.scenes ?? [])] }))
+  return scene.id
+}
+
+/** Writes outside the job: the camera keeps its place in it and its private backup. */
+async function writeScene(serial: string, values: StoredValue[], undoable: boolean): Promise<void> {
+  const l = getLive().find((x) => x.serial === serial)
+  if (!l || l.busy) return
+  patchLive(serial, { busy: 'scene', error: undefined, progress: undefined })
+  try {
+    const before = await l.session.readAll()
+    const report = await apply(l.session, values, { onProgress: progress(serial) })
+    // An undo the camera took only in part stays available and can be repeated.
+    const sceneUndo = undoable ? undoValues(before, report) : reportOk(report) ? undefined : values
+    patchLive(serial, { report, sceneUndo, props: await l.session.readAll() })
+  } catch (e) {
+    patchLive(serial, { error: (e as Error).message })
+  } finally {
+    patchLive(serial, { busy: undefined, progress: undefined })
+  }
+}
+
+export const recallScene = (serial: string, scene: Scene, codes: Set<number>) => writeScene(serial, pickFrom(scene, codes), true)
+
+export const undoScene = (serial: string) => writeScene(serial, getLive().find((x) => x.serial === serial)?.sceneUndo ?? [], false)
 
 // ── Live control ─────────────────────────────────────────────────────────
 

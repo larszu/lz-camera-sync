@@ -130,6 +130,21 @@ macOS and with the Windows portable the app downloads the package for your syste
 you put it in place. A package that does not match is thrown away and the installed
 version stays as it is. The Android app does not update itself.
 
+## Camera scenes
+
+*Camera → Scenes* saves all settings of a camera as a named snapshot. Saving only
+reads. A scene can be exported to a file, imported elsewhere and compared with any
+connected camera: the list shows what differs, what the camera does not offer and
+what its current mode locks. Tick whole groups or single settings and put just those
+on the camera; the last recall can be undone. Settings without a known meaning are
+listed under *Everything else* and stay out unless ticked. Lens positions, clock and
+buttons are never part of a scene.
+
+The file (`.lzscene.json`) is plain JSON: `format: "lz-camera-scene"`, `version: 1`,
+name, model, firmware, date, and per setting code, name, PTP data type and value. It
+holds no serial number. There is no factory reset: no documented command or verified
+default values for it yet. Recall is tested against simulated cameras only.
+
 ## Checked on a real camera
 
 **FX3, firmware 7.00, over Wi-Fi with Access Authentication** (2026-10-07): tunnel,

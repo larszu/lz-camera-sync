@@ -5,7 +5,7 @@
  */
 
 import { useSyncExternalStore } from 'react'
-import type { ApplyReport, GlobalSetup, GroupId, ModelProfile, PropDesc, Snapshot, SonySession } from '../core'
+import type { ApplyReport, GlobalSetup, GroupId, ModelProfile, PropDesc, Scene, Snapshot, SonySession, StoredValue } from '../core'
 
 export interface Operator {
   id: string
@@ -28,6 +28,8 @@ export interface Persisted {
   /** Latest private backup per camera serial. */
   backups: Record<string, Snapshot>
   setups: GlobalSetup[]
+  /** Camera scenes saved or imported here. */
+  scenes?: Scene[]
   activeSetupId?: string
   /** Job preferences: what a global setup carries, clock on/off, UTC. */
   groups: GroupId[]
@@ -66,6 +68,8 @@ export interface Live {
   written?: number
   clockSet?: boolean
   report?: ApplyReport
+  /** What the last scene recall replaced, for undo. */
+  sceneUndo?: StoredValue[]
   /** The alignment was cancelled on this camera after it had written something. */
   cancelled?: boolean
   error?: string
