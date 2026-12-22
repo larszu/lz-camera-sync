@@ -15,10 +15,11 @@ export default {
   // (node-addon-api needs C++17, usb's gyp asks for less).
   npmRebuild: false,
   publish: [{ provider: 'github', owner: 'larszu', repo: 'lz-camera-sync', releaseType: 'release' }],
-  win: { target: ['nsis', 'portable'] },
+  win: { target: ['nsis', 'portable'], icon: 'build/icon.ico' },
   portable: { artifactName: 'LZ-Camera-Sync-Portable-${version}.${ext}' },
   nsis: { oneClick: true, artifactName: 'LZ-Camera-Sync-Setup-${version}.${ext}' },
   mac: {
+    icon: 'build/icon.icns',
     // zip next to dmg: latest-mac.yml points at it (update check on macOS).
     target: [
       { target: 'dmg', arch: ['x64', 'arm64'] },
@@ -36,6 +37,7 @@ export default {
     },
   },
   linux: {
+    icon: 'build/icon.png',
     target: ['AppImage'],
     category: 'Video',
     artifactName: 'LZ-Camera-Sync-${version}-${arch}.${ext}',
