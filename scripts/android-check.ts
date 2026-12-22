@@ -216,15 +216,34 @@ await check('on screen: connect over Wi-Fi and back up', async () => {
 
 await check('on screen: two timecodes scanned, 7 frames apart', async () => {
   // The page's camera is a canvas with a running timecode; reading it is the real text recognition.
+  // Like a real one it says when each picture was taken. So the next picture is drawn only after the
+  // page asked for it: an emulator shows pictures up to 0.1 s late, and never equally late.
   await app.run(`${DRAW}
     const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
     window.testOffset = 0
-    setInterval(() => {
-      const f = Math.floor(((performance.timeOrigin + performance.now()) / 1000) * 25) + window.testOffset
+    let track, takenAt = 0
+    const take = () => {
+      takenAt = performance.now()
+      const f = Math.floor(((performance.timeOrigin + takenAt) / 1000) * 25) + window.testOffset
       const p = (n) => String(n).padStart(2, '0')
       draw(c, [p(Math.floor(f / 90000) % 24), p(Math.floor(f / 1500) % 60), p(Math.floor(f / 25) % 60), p(f % 25)].join(':'))
-    }, 40)
-    navigator.mediaDevices.getUserMedia = async () => c.captureStream(25)`)
+      track.requestFrame()
+    }
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = c.captureStream(0)
+      track = stream.getVideoTracks()[0]
+      setTimeout(take)
+      return stream
+    }
+    const next = HTMLVideoElement.prototype.requestVideoFrameCallback
+    HTMLVideoElement.prototype.requestVideoFrameCallback = function (shown) {
+      const again = setInterval(take, 1000)
+      setTimeout(take, 40)
+      return next.call(this, (now, meta) => {
+        clearInterval(again)
+        shown(now, { ...meta, captureTime: takenAt })
+      })
+    }`)
   const rows = () => app.run<{ text: string; offset: string }[]>(`return [...document.querySelectorAll('.timecode-panel tbody tr')].map((r) => ({ text: r.cells[2].querySelector('input').value, offset: r.cells[3].textContent }))`)
   await click(/^(Timecode check|Timecode prüfen)$/)
   // The connected camera comes first; the second row is not connected.
