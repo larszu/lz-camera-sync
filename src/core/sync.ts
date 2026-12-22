@@ -232,6 +232,13 @@ export async function apply(session: SonySession, target: StoredValue[], opts: A
   let done = 0
   /** The exposure mode this run has set, and with it whose values the camera shows. */
   let mode: PropValue | undefined
+  /** Last read of the camera; a value it already shows is not written again in the second pass. */
+  let fresh = new Map<number, PropDesc>()
+  const read = async () => {
+    const props = await session.readAll()
+    fresh = new Map(props.map((p) => [p.code, p]))
+    return props
+  }
 
   const stop = () => {
     if (opts.signal?.aborted) report.cancelled = true
@@ -244,7 +251,7 @@ export async function apply(session: SonySession, target: StoredValue[], opts: A
     // The camera keeps own values per mode: what was read before says nothing
     // about what this mode holds, neither as "unchanged" nor for an undo.
     mode = s.to
-    const next = plan(await session.readAll(), direct.filter((v) => !report.applied.some((a) => a.code === v.code)))
+    const next = plan(await read(), direct.filter((v) => !report.applied.some((a) => a.code === v.code)))
     report.unchanged = next.unchanged
     report.skipped = next.skipped
     pending = next.steps
@@ -267,7 +274,7 @@ export async function apply(session: SonySession, target: StoredValue[], opts: A
   }
 
   if (retry.length && !stop()) {
-    const fresh = new Map((await session.readAll()).map((p) => [p.code, p]))
+    await read()
     pending = retry
     while (pending.length) {
       const [s, ...rest] = pending

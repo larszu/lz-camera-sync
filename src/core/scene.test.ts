@@ -127,6 +127,22 @@ describe('compare and recall', () => {
       expect(await manual(s)).toEqual([S50, 800])
     })
 
+    it('a mode refused at first is followed by a fresh read', async () => {
+      const a = await scene({ [SHUTTER]: S250, 0xd21e: 6400 })
+      const { s } = await inP()
+      const set = s.set.bind(s)
+      let refused = false
+      s.set = async (code, ...rest) => {
+        if (code === 0x500e && !refused) {
+          refused = true
+          throw new Error('busy')
+        }
+        return set(code, ...rest)
+      }
+      expect(reportOk(await apply(s, pickFrom(a, defaultPick(compareScene(await s.readAll(), a)))))).toBe(true)
+      expect(compareScene(await s.readAll(), a).filter((r) => r.state !== 'same')).toEqual([])
+    })
+
     it('a value the automatic happens to show is still written into M', async () => {
       const a = await scene({ [SHUTTER]: S250, 0xd21e: 6400 })
       const { s } = await inP()
