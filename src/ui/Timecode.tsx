@@ -117,7 +117,7 @@ export function TimecodePanel({ live, data }: { live: Live[]; data: Persisted })
       </table>
       </div>
       <button className="btn" onClick={add}>{t('tcAddCamera')}</button>
-      <p className="hint">{t('tcThreshold', { n: THRESHOLD })}</p>
+      <p className="hint">{t('tcThreshold', { n: THRESHOLD + 1 })}</p>
       {readText && scanRow && (
         <TimecodeScanner
           name={scanRow.name}
