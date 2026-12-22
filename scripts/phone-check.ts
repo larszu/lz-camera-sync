@@ -316,7 +316,8 @@ await check('on screen: two timecodes scanned, 7 frames apart', async () => {
       draw(c, [p(Math.floor(f / 90000) % 24), p(Math.floor(f / 1500) % 60), p(Math.floor(f / 25) % 60), p(f % 25)].join(':'))
       track.requestFrame()
     }
-    navigator.mediaDevices.getUserMedia = async () => {
+    // On the prototype: WebKit may drop navigator.mediaDevices, and with it what was set on it.
+    MediaDevices.prototype.getUserMedia = async () => {
       const stream = c.captureStream(0)
       track = stream.getVideoTracks()[0]
       setTimeout(take)
