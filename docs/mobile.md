@@ -13,8 +13,11 @@ Die Plattformprojekte `android/` und `ios/` werden erzeugt und nicht eingecheckt
 ```bash
 npm run build
 npx cap add android && npx cap sync android   # braucht Android-SDK und JDK 21
+npx @capacitor/assets generate --android          # App-Icon aus assets/icon.png
 cd android && ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug
 ```
+
+`assets/icon.png` ist das App-Icon aus [larszu/lz-icons](https://github.com/larszu/lz-icons) (1024 px, App-Fassung mit Rand). Ohne den `generate`-Lauf trägt die App das Capacitor-Standardicon.
 
 ## Android
 
