@@ -110,6 +110,16 @@ test('manual: download, verify, open — three calls', async (t) => {
   assert.equal(opened.length, 1)
 })
 
+test('a reloaded window learns that a package is ready', async (t) => {
+  const { updates, states, calls } = setup(t)
+  await updates.check()
+  await updates.download()
+  const [seen, asked] = [states.length, calls.length]
+  await updates.check()
+  assert.deepEqual(states.slice(seen), ['ready'])
+  assert.equal(calls.length, asked)
+})
+
 test('a wrong or cut-off file is thrown away', async (t) => {
   const changed = Buffer.from(DATA)
   changed[0] ^= 1

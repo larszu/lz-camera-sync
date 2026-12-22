@@ -119,7 +119,10 @@ function createUpdates({ installed, system, packaged, folder, fetch, updater, op
   const failure = (e, step) => ({ state: isOffline(e) ? 'offline' : 'failed', step, error: e?.code === 'MISMATCH' ? 'mismatch' : String(e?.message ?? e) })
 
   async function check() {
-    if (['checking', 'loading', 'ready'].includes(state.state)) return state
+    if (['checking', 'loading', 'ready'].includes(state.state)) {
+      send(state) // a reloaded window knows nothing yet
+      return state
+    }
     set({ state: 'checking' })
     try {
       const res = await fetch(API, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) })
