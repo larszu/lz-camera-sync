@@ -234,8 +234,9 @@ await check('on screen: two timecodes scanned, 7 frames apart', async () => {
   shot('scan')
   // What the scanner read and when, to tell a slow emulator from a wrong reading.
   await app.run(`window.testSeen = []; new MutationObserver(() => { const e = document.querySelector('.scan-seen'); if (e) window.testSeen.push([Math.round(performance.now()), e.textContent]) }).observe(document.body, { subtree: true, childList: true, characterData: true })`)
+  // An emulator without a graphics card takes seconds per picture.
   const scanned = (what: string, row: number) =>
-    until(what, async () => (await rows())[row]?.text && !(await app.run(`return !!document.querySelector('.scan')`))).catch(async (e: Error) => {
+    until(what, async () => (await rows())[row]?.text && !(await app.run(`return !!document.querySelector('.scan')`)), 180_000).catch(async (e: Error) => {
       shot('scan-failed')
       throw new Error(`${e.message}; ${await app.run<string>(`return JSON.stringify([document.querySelector('.scan ~ [role=alert]')?.textContent, document.querySelector('.scan video')?.videoWidth, window.testSeen.slice(-30)])`)}`)
     })

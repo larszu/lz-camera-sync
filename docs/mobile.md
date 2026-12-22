@@ -25,11 +25,14 @@ cd android && ./gradlew :lz-host:testDebugUnitTest :app:assembleDebug
 | SSH-Tunnel | [jsch](https://github.com/mwiede/jsch): `aes128-ctr`, Tastatur-interaktive Anmeldung, Weiterleitung auf `localhost:15740`, Fingerprint-Prüfung, ein Anmeldeversuch | Emulator gegen lokalen SSH-Server (ed25519- und RSA-Schlüssel) |
 | Kamerasuche | SSDP auf jeder Netzwerkschnittstelle, wie `electron/discovery.cjs` | Auswertung im Java-Test; die Suche im echten Netz **noch nicht** |
 | Anmeldungen | AES-GCM, Schlüssel im Android Keystore | Emulator |
+| Timecode ablesen | ML Kit-Texterkennung, Modell in der App; die Handykamera läuft im Web-View, jede Lesung bekommt die Aufnahmezeit des Bilds | Emulator mit gezeichnetem, laufendem Timecode (7 Bilder Versatz erkannt); vor einem echten Kameradisplay **noch nicht** |
 | Export | Speichern-Dialog von Android, weil der Web-View nicht herunterladen kann | nur gebaut |
 
 `npm run android:check` startet simulierte Kameras am Rechner und bedient die installierte Debug-App im Emulator: Verbinden, Sichern, Fehlerfälle. In der CI läuft das bei jedem Pull Request (Android 15).
 
-**Noch zu prüfen mit Handy und FX3:** USB-Erlaubnis und vollständiger Job über USB-C, WLAN mit und ohne Zugriffsauthentifizierung, automatische Suche, Verhalten wenn die App in den Hintergrund geht.
+**Noch zu prüfen mit Handy und FX3:** USB-Erlaubnis und vollständiger Job über USB-C, WLAN mit und ohne Zugriffsauthentifizierung, automatische Suche, Verhalten wenn die App in den Hintergrund geht, Timecode vom FX3-Display ablesen (Spiegelungen, Flimmern, tatsächliche Genauigkeit gegen zwei verkabelt gejammte Kameras).
+
+ML Kit bringt einen Dienst mit, der Nutzungszahlen an Google meldet. `native/lz-host/android/src/main/AndroidManifest.xml` nimmt ihn heraus, die CI prüft das am fertigen Manifest.
 
 ## iOS
 
