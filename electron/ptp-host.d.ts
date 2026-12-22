@@ -94,6 +94,8 @@ export interface LzHost {
     remove(key: string): Promise<void>
   }
   tcp?: {
+    /** This platform has no SSH tunnel: only cameras with Access Authentication off. */
+    noSsh?: boolean
     /**
      * `ssh` when the camera has Access Authentication on: the channel then
      * runs through an SSH tunnel to the camera's localhost:`port`. Without a

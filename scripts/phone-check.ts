@@ -1,24 +1,37 @@
 /**
- * The phone app against simulated cameras: the APK runs in an emulator (or on
- * a phone with USB debugging), the cameras on this computer. Checks the native
- * plugin through the real web view bridge and one back-up through the screen.
+ * The phone app against simulated cameras: the app runs in an emulator or
+ * simulator, the cameras on this computer. Checks the native plugin through
+ * the real web view bridge, and a back-up and a timecode scan on the screen.
  *
- *   npm run android:check           # emulator; it reaches this computer as 10.0.2.2
- *
- * Needs `adb` and an installed debug build (de.zumpelars.lzcamerasync).
+ *   npm run android:check               # debug APK installed, `adb` sees one device
+ *   npm run ios:check -- <App.app> <simulator udid>
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import net from 'node:net'
 import { SonySession, takeSnapshot, type StoredValue } from '../src/core'
 import { SimulatedCamera } from '../src/core/simulator'
 import { parseTimecode } from '../src/core/timecode'
 import { servePtpIp, serveSsh } from './fake-server'
 
+const [system, appPath, udid] = process.argv.slice(2)
+const ios = system === 'ios'
+if (!ios && system !== 'android') throw new Error('phone-check android | ios <App.app> <simulator udid>')
+
 const APP = 'de.zumpelars.lzcamerasync'
-const HOST = '10.0.2.2'
+/** This computer as the phone sees it. */
+const HOST = ios ? '127.0.0.1' : '10.0.2.2'
+const AGENT_PORT = 9334
 const CDP_PORT = 9333
 const adb = (...args: string[]) => execFileSync('adb', args, { encoding: 'utf8' })
+const simctl = (...args: string[]) => execFileSync('xcrun', ['simctl', ...args], { encoding: 'utf8' })
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Runs JavaScript inside the app's page. */
+interface Page {
+  run<T>(js: string): Promise<T>
+  close(): void
+}
 
 async function until<T>(what: string, fn: () => Promise<T | undefined | false | ''> | T | undefined | false | '', ms = 60_000): Promise<T> {
   const end = Date.now() + ms
@@ -35,8 +48,11 @@ async function until<T>(what: string, fn: () => Promise<T | undefined | false | 
   throw new Error(`${what}: not within ${ms / 1000} s${last ? ` (${(last as Error).message})` : ''}`)
 }
 
-/** The page inside the app, over the web view's debug port (debug builds only). */
-async function page() {
+/** Android: over the web view's debug port (debug builds only). */
+async function androidPage(): Promise<Page> {
+  adb('shell', 'am', 'force-stop', APP)
+  adb('shell', 'pm', 'clear', APP)
+  adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`)
   const socketName = await until('web view', () => /webview_devtools_remote_\d+/.exec(adb('shell', 'cat', '/proc/net/unix'))?.[0])
   adb('forward', `tcp:${CDP_PORT}`, `localabstract:${socketName}`)
   const target = await until('page', async () => {
@@ -69,6 +85,69 @@ async function page() {
   }
 }
 
+/** iOS has no such port. A copy of the app gets a script that takes its orders over the plugin's own TCP. */
+async function iosPage(): Promise<Page> {
+  const copy = 'dist-fake/ios/App.app'
+  rmSync(copy, { recursive: true, force: true })
+  cpSync(appPath, copy, { recursive: true })
+  const index = `${copy}/public/index.html`
+  const agent = `
+    while (!window.lzHost) await new Promise((r) => setTimeout(r, 50))
+    const id = await lzHost.tcp.open('127.0.0.1', ${AGENT_PORT})
+    const send = (o) => lzHost.tcp.write(id, new TextEncoder().encode(JSON.stringify(o) + '\\n'))
+    const text = new TextDecoder()
+    let rest = ''
+    for (;;) {
+      rest += text.decode(await lzHost.tcp.read(id), { stream: true })
+      const orders = rest.split('\\n')
+      rest = orders.pop()
+      for (const o of orders.map((x) => JSON.parse(x))) {
+        new Function('return (async () => {' + o.js + '})()')().then(
+          (value) => send({ id: o.id, value }),
+          (e) => send({ id: o.id, error: String(e?.message ?? e) }),
+        )
+      }
+    }`
+  writeFileSync(index, readFileSync(index, 'utf8').replace('</body>', () => `<script type="module">${agent}</script></body>`))
+
+  const open = new Map<number, (m: { value?: unknown; error?: string }) => void>()
+  let socket: net.Socket | undefined
+  const server = net.createServer((s) => {
+    socket = s
+    let rest = ''
+    s.setEncoding('utf8')
+    s.on('error', () => {})
+    s.on('data', (d) => {
+      const answers = (rest + d).split('\n')
+      rest = answers.pop()!
+      for (const a of answers.map((x) => JSON.parse(x))) {
+        open.get(a.id)?.(a)
+        open.delete(a.id)
+      }
+    })
+  })
+  await new Promise<void>((r) => server.listen(AGENT_PORT, '127.0.0.1', r))
+  simctl('uninstall', udid, APP)
+  simctl('install', udid, copy)
+  simctl('launch', udid, APP)
+  await until('app', () => socket)
+  let id = 0
+  return {
+    async run<T>(js: string): Promise<T> {
+      const m = await new Promise<{ value?: unknown; error?: string }>((resolve) => {
+        open.set(++id, resolve)
+        socket!.write(JSON.stringify({ id, js }) + '\n')
+      })
+      if (m.error !== undefined) throw new Error(m.error)
+      return m.value as T
+    },
+    close: () => {
+      socket?.destroy()
+      server.close()
+    },
+  }
+}
+
 let failures = 0
 async function check(name: string, fn: () => Promise<unknown>) {
   try {
@@ -96,10 +175,7 @@ const ssh = {
   rsa: { port: 2223, ...(await serveSsh(new SimulatedCamera({ serial: 'SSH-RSA' }), 2223, 'rsa')) },
 }
 
-adb('shell', 'am', 'force-stop', APP)
-adb('shell', 'pm', 'clear', APP)
-adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`)
-const app = await page()
+const app = ios ? await iosPage() : await androidPage()
 await until('app on screen', () => app.run<boolean>(`return !!document.querySelector('.next, main, #root > *')`))
 
 /** The message a rejected call ends with, or "resolved". */
@@ -108,13 +184,19 @@ const sshOpen = (port: number, password: string, fingerprint = '') =>
   `lzHost.tcp.open('${HOST}', 15740, { ssh: { user: 'camera', password: '${password}', port: ${port}${fingerprint && `, fingerprint: '${fingerprint}'`} } })`
 
 await check('the app has the phone host', async () => equal(await app.run(`return lzHost.platform`), 'capacitor'))
-await check('USB: no camera, no error', async () => {
+if (ios) {
+  await check('only what iOS allows', async () => {
+    equal(await app.run(`return [!!lzHost.usb, !!lzHost.discover, lzHost.tcp.noSsh]`), [false, false, true])
+    matches(await refusal(`lzHost.tcp.open('${HOST}', 15740, { ssh: { user: 'a', password: 'b' } })`), /ssh-module-missing/)
+  })
+}
+if (!ios) await check('USB: no camera, no error', async () => {
   const r = await app.run<{ devices: unknown[] }>(`return lzHost.usb.list()`)
   equal(r.devices, [])
   matches(await refusal(`lzHost.usb.open('/dev/bus/usb/001/009')`), /no longer connected/)
   matches(await refusal(`lzHost.usb.read('/dev/bus/usb/001/009')`), /not open/)
 })
-await check('search: no camera, no error', async () => equal(await app.run(`return lzHost.discover()`), []))
+if (!ios) await check('search: no camera, no error', async () => equal(await app.run(`return lzHost.discover()`), []))
 await check('a closed port says so', async () => matches(await refusal(`lzHost.tcp.open('${HOST}', 15999)`), /ECONNREFUSED/))
 await check('closing ends a waiting read', async () =>
   matches(
@@ -130,13 +212,15 @@ await check('logins are kept and forgotten', async () => {
   const login = { user: 'cam', password: 'gehe!m "ü"' }
   await app.run(`await lzHost.logins.set('cam:1', ${JSON.stringify(login)})`)
   equal(await app.run(`return lzHost.logins.get('cam:1')`), login)
-  const file = adb('shell', 'run-as', APP, 'cat', 'shared_prefs/lz-camera-logins.xml')
-  if (!file.includes('cam:1') || file.includes('gehe')) throw new Error('login missing or readable in the preferences file')
+  if (!ios) {
+    const file = adb('shell', 'run-as', APP, 'cat', 'shared_prefs/lz-camera-logins.xml')
+    if (!file.includes('cam:1') || file.includes('gehe')) throw new Error('login missing or readable in the preferences file')
+  }
   await app.run(`await lzHost.logins.remove('cam:1')`)
   equal(await app.run(`return lzHost.logins.get('cam:1')`), null)
 })
 
-for (const [type, { port, seen }] of Object.entries(ssh)) {
+for (const [type, { port, seen }] of ios ? [] : Object.entries(ssh)) {
   await check(`SSH (${type}): unknown and changed keys, wrong password, then two channels over one login`, async () => {
     const fp = matches(await refusal(sshOpen(port, 'camera')), /^ssh-fingerprint-unknown (SHA256:\S{43}) (\S{47})$/)
     matches(await refusal(sshOpen(port, 'camera', 'SHA256:not-this-one')), /^ssh-fingerprint-mismatch SHA256:/)
@@ -177,8 +261,10 @@ await check('text recognition on the device', async () => {
 })
 
 const shot = (name: string) => {
-  mkdirSync('dist-fake/android', { recursive: true })
-  writeFileSync(`dist-fake/android/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }))
+  const file = `dist-fake/${system}/${name}.png`
+  mkdirSync(`dist-fake/${system}`, { recursive: true })
+  if (ios) simctl('io', udid, 'screenshot', file)
+  else writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }))
 }
 const click = (label: RegExp) =>
   until(`button ${label}`, () =>
@@ -189,7 +275,7 @@ const click = (label: RegExp) =>
 
 await check('on screen: connect over Wi-Fi and back up', async () => {
   await click(/^(Connect over Wi-Fi|Über WLAN verbinden)$/)
-  await click(/^(Access Authentication on the camera|Zugriffsauthentifizierung an der Kamera)$/)
+  if (!ios) await click(/^(Access Authentication on the camera|Zugriffsauthentifizierung an der Kamera)$/)
   await app.run(`
     const ip = document.querySelector('form.wifi input')
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(ip, '${HOST}')
