@@ -45,6 +45,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # Fresh downloads on every run end in "429 Too Many Requests" from Maven Central.
+          cache: gradle
+          cache-dependency-path: |
+            package-lock.json
+            native/lz-host/android/build.gradle
       - run: npm ci
       - run: npm run build
       - run: npx cap add android && npx cap sync android
