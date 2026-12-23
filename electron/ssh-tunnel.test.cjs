@@ -5,9 +5,10 @@ const test = require('node:test')
 const assert = require('node:assert')
 const { Server, utils } = require('ssh2')
 const { openChannel, fingerprints } = require('./ssh-tunnel.cjs')
+const { ed25519HostKey } = require('../scripts/host-key.cjs')
 
 function fakeCamera() {
-  const hostKey = utils.generateKeyPairSync('ed25519')
+  const hostKey = ed25519HostKey()
   const pub = utils.parseKey(hostKey.public)
   const fp = fingerprints(pub.getPublicSSH())
   const forwards = []

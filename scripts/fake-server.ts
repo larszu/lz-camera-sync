@@ -3,6 +3,7 @@ import net from 'node:net'
 import ssh2 from 'ssh2'
 import { PtpIpResponder } from '../src/core/ptpip-responder'
 import { SimulatedCamera } from '../src/core/simulator'
+import { ed25519HostKey } from './host-key.cjs'
 
 const { Server, utils } = ssh2
 
@@ -23,7 +24,7 @@ export function servePtpIp(cam: SimulatedCamera, port = 15740): Promise<net.Serv
 
 /** User "camera", password "camera"; keyboard-interactive and aes128-ctr only. */
 export function serveSsh(cam: SimulatedCamera, port: number, keyType: 'ed25519' | 'rsa' = 'ed25519') {
-  const hostKey = keyType === 'rsa' ? utils.generateKeyPairSync('rsa', { bits: 2048 }) : utils.generateKeyPairSync('ed25519')
+  const hostKey = keyType === 'rsa' ? utils.generateKeyPairSync('rsa', { bits: 2048 }) : ed25519HostKey()
   const seen = { logins: 0, channels: 0 }
   const server = new Server({ hostKeys: [hostKey.private], algorithms: { cipher: ['aes128-ctr'] } }, (client) => {
     client
