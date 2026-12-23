@@ -121,9 +121,8 @@ SSH tunnel is still missing there
 ([#6](https://github.com/larszu/lz-camera-sync/issues/6)). Details in
 [docs/mobile.md](docs/mobile.md).
 
-**First start:** macOS blocks the first start of a downloaded copy (ad-hoc signed,
-not notarised) — *System Settings → Privacy & Security → Open Anyway*. Windows
-SmartScreen: *More info → Run anyway*.
+**First start:** the macOS app is signed and notarised by Apple and opens normally.
+The Windows app is unsigned, SmartScreen: *More info → Run anyway*.
 
 **Updates:** at start the app asks GitHub whether a newer version exists and says so
 — nothing is downloaded. *Menu → Check for updates* shows the changes; downloading
