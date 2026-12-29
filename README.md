@@ -7,6 +7,8 @@
 
 <h1 align="center">LZ Camera Sync</h1>
 
+[Product page](https://camera-sync.zumpelars.de/en/) · [Downloads](https://camera-sync.zumpelars.de/en/#download) · Free to use.
+
 <p align="center">
   <b>One setup for every camera on the job — and each camera back to its owner afterwards.</b><br />
   Back up, align and restore the settings of several Sony cameras, starting with the FX3.
